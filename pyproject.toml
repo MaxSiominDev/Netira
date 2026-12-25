@@ -5,9 +5,12 @@ description = "Evidence-based analysis of public telegram channels content"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13,<2",
+    "httpx2>=2.12,<3",
+    "openai>=3.76.1,<4",
     "portalocker>=3,<4",
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.16,<3",
+    "pyyaml>=6,<7",
     "sqlalchemy>=2.0,<3",
     "telethon>=1.45,<2",
 ]
@@ -22,6 +25,7 @@ dev = [
     "pytest>=9.2",
     "pytest-cov>=7.1",
     "ruff>=0.17.8",
+    "types-pyyaml>=6",
 ]
 
 [tool.ruff.lint]

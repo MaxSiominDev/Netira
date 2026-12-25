@@ -34,6 +34,8 @@ class Run:
     created_at: datetime
     telegram_request_limit: int
     telegram_requests_used: int
+    llm_request_limit: int
+    llm_requests_used: int
 
 
 @dataclass(frozen=True, slots=True)

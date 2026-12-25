@@ -134,13 +134,20 @@ class RunStore:
             )
 
     def create_run(
-        self, seed: str, post_limit: int = 50, *, telegram_request_limit: int = 60
+        self,
+        seed: str,
+        post_limit: int = 50,
+        *,
+        telegram_request_limit: int = 60,
+        llm_request_limit: int = 40,
     ) -> Run:
         target = _target(seed)
         if type(post_limit) is not int or post_limit <= 0:
             raise ValueError("Post limit must be a positive integer")
         if type(telegram_request_limit) is not int or telegram_request_limit <= 0:
             raise ValueError("Telegram request limit must be a positive integer")
+        if type(llm_request_limit) is not int or llm_request_limit <= 0:
+            raise ValueError("LLM request limit must be a positive integer")
         with self._transaction() as session:
             run = RunRow(
                 id=uuid4(),
@@ -148,6 +155,8 @@ class RunStore:
                 post_limit=post_limit,
                 telegram_request_limit=telegram_request_limit,
                 telegram_requests_used=0,
+                llm_request_limit=llm_request_limit,
+                llm_requests_used=0,
                 status=RunStatus.RUNNING,
                 created_at=datetime.now(UTC),
             )
@@ -255,6 +264,23 @@ class RunStore:
             )
             if used is None:
                 raise BudgetExhaustedError("Telegram request budget exhausted")
+            return used
+
+    def reserve_llm_request(self, run_id: UUID) -> int:
+        with self._transaction() as session:
+            used: int | None = session.scalar(
+                update(RunRow)
+                .where(
+                    RunRow.id == run_id,
+                    RunRow.status == RunStatus.RUNNING,
+                    RunRow.llm_requests_used < RunRow.llm_request_limit,
+                )
+                .values(llm_requests_used=RunRow.llm_requests_used + 1)
+                .returning(RunRow.llm_requests_used)
+            )
+            if used is None:
+                _running(session, run_id)
+                raise BudgetExhaustedError("LLM request budget exhausted")
             return used
 
     def exhaust_budget(self, attempt: Attempt) -> None:

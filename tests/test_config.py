@@ -112,3 +112,76 @@ def test_invalid_level_reports_field_without_input(
         Settings()
 
     assert "sensitive-value" not in str(exc.value)
+
+
+def test_model_defaults_do_not_require_live_access() -> None:
+    settings = Settings()
+    assert settings.llm_api == "responses"
+    assert settings.llm_model == "gpt-6-luna"
+    assert settings.llm_request_limit == 40
+    assert settings.llm_tool_round_limit == 6
+    assert settings.llm_timeout_seconds == 60
+    assert settings.llm_max_output_tokens == 8192
+    with pytest.raises(ValueError, match="NETIRA_OPENAI_API_KEY"):
+        settings.llm_credentials()
+
+
+def test_explicit_keys_are_isolated_by_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://other.invalid/v1")
+    monkeypatch.setenv("NETIRA_OPENAI_API_KEY", "official-token")
+    monkeypatch.setenv("NETIRA_LLM_API_KEY", "custom-token")
+    monkeypatch.setenv("NETIRA_LLM_BASE_URL", "")
+    assert Settings().llm_credentials() == (
+        "https://api.openai.com/v1",
+        "official-token",
+    )
+
+    monkeypatch.setenv("NETIRA_LLM_API", "chat_completions")
+    monkeypatch.setenv("NETIRA_LLM_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("NETIRA_LLM_MODEL", "local-model")
+    settings = Settings()
+    assert settings.llm_api == "chat_completions"
+    assert settings.llm_model == "local-model"
+    assert settings.llm_credentials() == ("http://localhost:11434/v1", "custom-token")
+    for secret in ("official-token", "custom-token"):
+        assert secret not in repr(settings)
+        assert secret not in settings.model_dump_json()
+
+
+def test_custom_host_needs_its_own_model_and_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NETIRA_OPENAI_API_KEY", "official-token")
+    monkeypatch.setenv("NETIRA_LLM_BASE_URL", "https://other.invalid/v1")
+    with pytest.raises(ValueError, match="NETIRA_LLM_MODEL"):
+        Settings().llm_credentials()
+    monkeypatch.setenv("NETIRA_LLM_MODEL", "other-model")
+    monkeypatch.setenv("NETIRA_LLM_API_KEY", "   ")
+    with pytest.raises(ValueError, match="NETIRA_LLM_API_KEY"):
+        Settings().llm_credentials()
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("API", "unsupported"),
+        ("MODEL", "  "),
+        ("REQUEST_LIMIT", "0"),
+        ("TOOL_ROUND_LIMIT", "-1"),
+        ("TIMEOUT_SECONDS", "0"),
+        ("MAX_OUTPUT_TOKENS", "0"),
+        ("BASE_URL", "   "),
+        ("BASE_URL", "ftp://example.com"),
+        ("BASE_URL", "https://user:pass@example.com"),
+        ("BASE_URL", "https://example.com/v1?key=secret"),
+        ("BASE_URL", "https://example.com/v1#path"),
+    ],
+)
+def test_invalid_model_settings(
+    name: str, value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NETIRA_LLM_" + name, value)
+    with pytest.raises(ValidationError):
+        Settings()
