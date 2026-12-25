@@ -21,6 +21,36 @@ def test_defaults_without_dotenv() -> None:
     assert settings.log_level == "INFO"
     assert settings.data_dir == Path("data")
     assert not settings.data_dir.exists()
+    assert settings.telegram_request_limit == 60
+    with pytest.raises(ValueError, match="NETIRA_TELEGRAM_API_ID"):
+        settings.telegram_credentials()
+
+
+def test_offline_settings_accept_example_env_file() -> None:
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    Path(".env").write_bytes(example.read_bytes())
+    settings = Settings()
+    assert settings.telegram_request_limit == 60
+    with pytest.raises(ValueError):
+        settings.telegram_credentials()
+
+
+def test_live_credentials_and_custom_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NETIRA_TELEGRAM_API_ID", "123")
+    monkeypatch.setenv("NETIRA_TELEGRAM_API_HASH", "test-token")
+    monkeypatch.setenv("NETIRA_TELEGRAM_REQUEST_LIMIT", "72")
+    settings = Settings()
+    assert settings.telegram_credentials() == (123, "test-token")
+    assert settings.telegram_request_limit == 72
+    assert "test-token" not in repr(settings)
+    assert "test-token" not in settings.model_dump_json()
+
+
+@pytest.mark.parametrize("value", ["-1", "0", "hello"])
+def test_invalid_request_limit(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("NETIRA_TELEGRAM_REQUEST_LIMIT", value)
+    with pytest.raises(ValidationError):
+        Settings()
 
 
 def test_dotenv_only_reads_netira_settings() -> None:
