@@ -1,0 +1,42 @@
+from typing import Literal, Self
+
+from pydantic import BaseModel, PositiveInt
+
+from netira.config import Settings
+from netira.taxonomy import Taxonomy
+
+from .prompts import prompt_hashes
+
+
+class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
+    taxonomy: Taxonomy
+    batch_size: PositiveInt
+    model: str
+    api: Literal["responses", "chat_completions"]
+    endpoint: str
+    prompt_hashes: dict[str, str]
+    rules_version: int
+    tool_round_limit: PositiveInt
+    max_output_tokens: PositiveInt
+
+    @classmethod
+    def capture(cls, settings: Settings, taxonomy: Taxonomy) -> Self:
+        return cls(
+            taxonomy=taxonomy,
+            batch_size=settings.classification_batch_size,
+            model=settings.llm_model,
+            api=settings.llm_api,
+            endpoint=settings.llm_endpoint,
+            prompt_hashes=prompt_hashes(),
+            rules_version=1,
+            tool_round_limit=settings.llm_tool_round_limit,
+            max_output_tokens=settings.llm_max_output_tokens,
+        )
+
+    def check_resume(self, settings: Settings, taxonomy: Taxonomy | None) -> None:
+        current = self.capture(settings, taxonomy or self.taxonomy)
+        if "classification_batch_size" not in settings.model_fields_set:
+            current = current.model_copy(update={"batch_size": self.batch_size})
+        for name in type(self).model_fields:
+            if getattr(self, name) != getattr(current, name):
+                raise ValueError(f"Cannot resume with different {name}")

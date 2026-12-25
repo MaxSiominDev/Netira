@@ -1,0 +1,5 @@
+Call get_posts with {} to read this batch. Return each post_id exactly once, including posts with an empty findings list. Assess the text of each logical post as a whole. A caption cannot establish what appears in unseen media.
+
+Use only narrative categories from the supplied taxonomy. Include each substantively present claim or topic, even when quoted to refute it. Keywords alone are insufficient. In topic mode set stance to null. In endorsement mode distinguish endorsement, rejection, neutral reporting and unclear stance for each claim. Use separate findings for conflicting stances. A bare forward shows distribution and leaves stance unclear. A poll answer alone cannot show endorsement.
+
+For every finding explain the interpretation briefly in English. Cite one or more exact, nonempty passages from that post with their source_id. Keep enough context to identify the speaker and stance. Copy each quote verbatim from one field, preserving case, punctuation and script. Use a language tag per quote, mul for mixed languages or und if unknown. Provide an English translation where useful, otherwise null.

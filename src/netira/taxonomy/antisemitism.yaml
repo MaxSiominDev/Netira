@@ -1,39 +1,43 @@
 name: FOA antisemitism
-version: "1.0"
+version: "1.1"
+analysis_mode: endorsement
 categories:
   - id: classic_tropes
     name: Classic antisemitic tropes
     description: >-
-      The sample endorses anti-Jewish stereotypes or blames Jews collectively
+      Anti-Jewish stereotypes or claims blaming Jews collectively
       for the actions of others. Use this when no more specific category fits.
   - id: holocaust_denial_distortion
     name: Holocaust denial or distortion
     description: >-
-      The sample denies the Holocaust or distorts its history, for example
+      Claims denying the Holocaust or distorting its history, for example
       by excusing the perpetrators or blaming the victims.
   - id: conspiracy_theories
     name: Antisemitic conspiracy theories
     description: >-
-      The sample promotes claims of covert control or coordinated plots
+      Claims of covert control or coordinated plots
       attributed to Jews as a group.
   - id: violent_incitement
+    flag_for_review: true
     name: Incitement to violence
     description: >-
-      The sample calls for violence against Jews. Check who is speaking
+      Calls for violence against Jews. Check who is speaking
       and whether the surrounding text endorses or condemns the call.
       Flag serious findings separately even when isolated.
   - id: anti_jewish_hate_speech
     name: Other anti-Jewish hate speech
     description: >-
-      The sample expresses other explicit hostility toward Jews or uses
+      Other explicit hostility toward Jews or use of
       dehumanizing language against them.
   - id: unrelated_neutral
+    role: unrelated
     name: Unrelated or neutral
     description: >-
       The sample supports a neutral or unrelated reading, including reporting
       or rebuttal without endorsement. Criticism of specific Israeli policies
       or military actions alone does not establish antisemitism.
   - id: insufficient_evidence
+    role: insufficient_evidence
     name: Insufficient evidence
     description: >-
       The sample lacks enough evidence or context for a reliable assessment.

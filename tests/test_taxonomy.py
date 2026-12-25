@@ -17,7 +17,15 @@ categories:
 
 def test_bundled_foa_taxonomy() -> None:
     taxonomy = load_taxonomy()
-    assert taxonomy.version == "1.0"
+    assert taxonomy.version == "1.1"
+    assert taxonomy.analysis_mode == "endorsement"
+    assert [c.id for c in taxonomy.categories if c.flag_for_review] == [
+        "violent_incitement"
+    ]
+    assert [c.role for c in taxonomy.categories[-2:]] == [
+        "unrelated",
+        "insufficient_evidence",
+    ]
     assert [category.id for category in taxonomy.categories] == [
         "classic_tropes",
         "holocaust_denial_distortion",
@@ -36,6 +44,7 @@ def test_custom_taxonomy_preserves_version_and_is_fixed_after_loading(
     path.write_text(CUSTOM, encoding="utf-8")
     taxonomy = load_taxonomy(path)
     path.unlink()
+    assert taxonomy.analysis_mode == "topic"
     assert taxonomy.name == "Weather"
     assert taxonomy.version == "1.20"
     assert taxonomy.categories == (
@@ -58,6 +67,10 @@ def test_categories_must_be_ordered() -> None:
     [
         ("Weather", "'  '"),
         ("Weather", "true"),
+        ("Weather", "Weather\nanalysis_mode: unknown"),
+        ("id: rain", "id: rain\n    flag_for_review: 'true'"),
+        ("id: rain", "id: rain\n    flag_for_review: yes"),
+        ("id: rain", "id: rain\n    role: unrelated"),
         ('"1.20"', "1.20"),
         ('"1.20"', "v1"),
         ('"1.20"', "''"),

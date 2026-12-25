@@ -30,7 +30,8 @@ class Settings(BaseSettings):
     llm_request_limit: PositiveInt = 40
     llm_tool_round_limit: PositiveInt = 6
     llm_timeout_seconds: PositiveInt = 60
-    llm_max_output_tokens: PositiveInt = 8192
+    llm_max_output_tokens: PositiveInt = 32768
+    classification_batch_size: PositiveInt = 50
 
     @field_validator("llm_model")
     @classmethod
@@ -51,22 +52,26 @@ class Settings(BaseSettings):
             )
         return url
 
+    @property
+    def llm_endpoint(self) -> str:
+        return (
+            str(self.llm_base_url) if self.llm_base_url else "https://api.openai.com/v1"
+        )
+
     def llm_credentials(self) -> tuple[str, str]:
         if self.llm_base_url is None:
-            url = "https://api.openai.com/v1"
             key = self.openai_api_key
             setting = "NETIRA_OPENAI_API_KEY"
         else:
             if "llm_model" not in self.model_fields_set:
                 raise ValueError("Set NETIRA_LLM_MODEL for a custom endpoint")
-            url = str(self.llm_base_url)
             key = self.llm_api_key
             setting = "NETIRA_LLM_API_KEY"
 
         secret = key.get_secret_value().strip() if key else ""
         if not secret:
             raise ValueError(f"Set {setting} for model access")
-        return url, secret
+        return self.llm_endpoint, secret
 
     @field_validator("telegram_api_id", "llm_base_url", mode="before")
     @classmethod

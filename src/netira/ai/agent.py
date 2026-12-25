@@ -14,6 +14,10 @@ _DATA_BOUNDARY = (
 )
 
 
+def effective_instructions(instructions: str) -> str:
+    return f"{instructions}\n{_DATA_BOUNDARY}"
+
+
 class Agent:
     def __init__(self, executor: LLMRequestExecutor, *, tool_round_limit: int):
         self._executor = executor
@@ -32,7 +36,7 @@ class Agent:
         if output_type.model_config.get("extra") != "forbid":
             raise ValueError("Output model must forbid extra fields")
 
-        instructions = f"{instructions}\n{_DATA_BOUNDARY}"
+        instructions = effective_instructions(instructions)
         message: str | ToolResult = prompt
         call_ids: set[str] = set()
         corrected = False

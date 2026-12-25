@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from threading import Lock
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, select, update
@@ -21,13 +22,19 @@ from netira.domain.identifiers import validate_channel_id
 from .errors import BudgetExhaustedError, NotFoundError, StateError
 from .mapping import snapshot_row, to_run, to_snapshot, to_step
 from .models import (
+    AnalysisConfigRow,
     ChannelRow,
     PostRow,
+    ProfileRow,
     RunRow,
+    SelectionRow,
     SnapshotRow,
     StepRow,
     TelegramCooldownRow,
 )
+
+if TYPE_CHECKING:
+    from netira.analysis.config import AnalysisConfig
 
 _SESSION_ID = "telegram.session"
 
@@ -58,6 +65,24 @@ def _steps(session: Session, run_id: UUID) -> list[StepRow]:
     return list(session.scalars(query))
 
 
+def _unfinished_analysis(session: Session, run_id: UUID) -> bool:
+    selection = session.get(SelectionRow, run_id)
+    if selection is None:
+        return False
+    if selection.status != StepStatus.COMPLETED:
+        return True
+    pending = (
+        select(SnapshotRow.id)
+        .outerjoin(ProfileRow)
+        .where(
+            SnapshotRow.run_id == run_id,
+            ProfileRow.status.is_distinct_from(StepStatus.COMPLETED),
+        )
+        .limit(1)
+    )
+    return session.scalar(pending) is not None
+
+
 def _get_step(session: Session, step_id: int) -> StepRow:
     step = session.get(StepRow, step_id)
     if step is None:
@@ -73,6 +98,18 @@ def _active_step(session: Session, attempt: Attempt) -> StepRow:
             f"Attempt {attempt.number} of step {step.id} is no longer active"
         )
     return step
+
+
+def _snapshot(session: Session, run_id: UUID, channel_id: int) -> SnapshotRow:
+    validate_channel_id(channel_id)
+    row = session.scalar(
+        select(SnapshotRow)
+        .filter_by(run_id=run_id, channel_id=channel_id)
+        .options(selectinload(SnapshotRow.posts).selectinload(PostRow.messages))
+    )
+    if row is None:
+        raise NotFoundError(f"No snapshot for channel {channel_id} in run {run_id}")
+    return row
 
 
 def _has_snapshot(session: Session, run_id: UUID, channel_id: int) -> bool:
@@ -109,6 +146,9 @@ def _extend_cooldown(session: Session, method: str, deadline: datetime) -> datet
 
 class RunStore:
     def __init__(self, engine: Engine):
+        from .analysis_store import AnalysisStore
+
+        self.analysis = AnalysisStore(self)
         self._sessions = sessionmaker(engine)
         self._lock = Lock()
         self._closed = False
@@ -140,6 +180,7 @@ class RunStore:
         *,
         telegram_request_limit: int = 60,
         llm_request_limit: int = 40,
+        analysis_config: "AnalysisConfig | None" = None,
     ) -> Run:
         target = _target(seed)
         if type(post_limit) is not int or post_limit <= 0:
@@ -169,6 +210,13 @@ class RunStore:
                 status=StepStatus.PENDING,
             )
             session.add(step)
+            if analysis_config is not None:
+                session.add(
+                    AnalysisConfigRow(
+                        run_id=run.id, config=analysis_config.model_dump(mode="json")
+                    )
+                )
+                session.add(SelectionRow(run_id=run.id, status=StepStatus.PENDING))
             session.flush()
             return to_run(run, step.id)
 
@@ -198,10 +246,12 @@ class RunStore:
             seed = next(step for step in steps if step.role == StepRole.SEED)
             if run.status == RunStatus.COMPLETED:
                 return to_run(run, seed.id)
-            if run.status in (RunStatus.FAILED, RunStatus.PARTIAL) and all(
-                step.status == StepStatus.COMPLETED for step in steps
+            if (
+                run.status in (RunStatus.FAILED, RunStatus.PARTIAL)
+                and all(step.status == StepStatus.COMPLETED for step in steps)
+                and not _unfinished_analysis(session, run_id)
             ):
-                raise StateError("No outstanding collection work")
+                raise StateError("No outstanding work")
             for step in steps:
                 if step.status == StepStatus.RUNNING:
                     step.status = StepStatus.PENDING
@@ -213,6 +263,8 @@ class RunStore:
         target = _target(target)
         with self._transaction() as session:
             _running(session, run_id)
+            if session.get(SelectionRow, run_id) is not None:
+                raise StateError("Save the validated selection with its steps")
             selected = [
                 step
                 for step in _steps(session, run_id)
@@ -297,7 +349,12 @@ class RunStore:
                     target.role == StepRole.SEED
                     and target.status == StepStatus.COMPLETED
                 ):
-                    run.status = RunStatus.PARTIAL
+                    # A Telegram cap does not prevent profiling saved samples.
+                    run.status = (
+                        RunStatus.RUNNING
+                        if session.get(SelectionRow, run.id) is not None
+                        else RunStatus.PARTIAL
+                    )
 
     def get_cooldown(self, method: str) -> datetime | None:
         with self._transaction() as session:
@@ -364,37 +421,40 @@ class RunStore:
             return to_step(step)
 
     def load_channel_snapshot(self, run_id: UUID, channel_id: int) -> ChannelSnapshot:
-        validate_channel_id(channel_id)
         with self._transaction() as session:
-            row = session.scalar(
-                select(SnapshotRow)
-                .filter_by(run_id=run_id, channel_id=channel_id)
-                .options(selectinload(SnapshotRow.posts).selectinload(PostRow.messages))
-            )
-            if row is None:
-                raise NotFoundError(
-                    f"No snapshot for channel {channel_id} in run {run_id}"
-                )
-            return to_snapshot(row)
+            return to_snapshot(_snapshot(session, run_id, channel_id))
 
-    def finish_run(self, run_id: UUID, outcome: RunStatus) -> Run:
-        if not isinstance(outcome, RunStatus):
+    def finish_run(self, run_id: UUID, outcome: RunStatus | None = None) -> Run:
+        if outcome is not None and not isinstance(outcome, RunStatus):
             raise TypeError("Run outcome must be a RunStatus")
         with self._transaction() as session:
             run = _running(session, run_id)
             steps = _steps(session, run_id)
             seed = next(step for step in steps if step.role == StepRole.SEED)
             statuses = {step.status for step in steps}
+            incomplete = _unfinished_analysis(session, run_id)
+            if outcome is None:
+                if seed.status != StepStatus.COMPLETED:
+                    outcome = RunStatus.FAILED
+                elif incomplete or statuses != {StepStatus.COMPLETED}:
+                    outcome = RunStatus.PARTIAL
+                else:
+                    outcome = RunStatus.COMPLETED
             if outcome == RunStatus.RUNNING:
                 raise StateError("Running is not a final outcome")
-            if outcome == RunStatus.COMPLETED and statuses != {StepStatus.COMPLETED}:
+            if outcome == RunStatus.COMPLETED and (
+                incomplete or statuses != {StepStatus.COMPLETED}
+            ):
                 raise StateError("Cannot complete a run with unfinished work")
             if outcome == RunStatus.PARTIAL and (
                 seed.status != StepStatus.COMPLETED
-                or statuses != {StepStatus.COMPLETED, StepStatus.FAILED}
+                or (
+                    not incomplete
+                    and statuses != {StepStatus.COMPLETED, StepStatus.FAILED}
+                )
             ):
                 raise StateError(
-                    "A partial run requires a complete seed and failed targets"
+                    "A partial run requires a complete seed and unfinished work"
                 )
             run.status = outcome
             return to_run(run, seed.id)

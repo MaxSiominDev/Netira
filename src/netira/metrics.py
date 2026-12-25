@@ -1,7 +1,7 @@
 from datetime import UTC
 from statistics import mean, median
 
-from netira.domain import ChannelSnapshot, MessageSnapshot
+from netira.domain import ChannelSnapshot, MessageSnapshot, PostSnapshot
 from netira.domain.metrics import ChannelMetrics
 
 
@@ -12,6 +12,10 @@ def _has_text(message: MessageSnapshot) -> bool:
     return poll is not None and any(
         field.text.strip() for field in (poll.question, *poll.answers)
     )
+
+
+def post_has_text(post: PostSnapshot) -> bool:
+    return any(_has_text(message) for message in post.messages)
 
 
 def calculate_metrics(snapshot: ChannelSnapshot) -> ChannelMetrics:
@@ -36,7 +40,7 @@ def calculate_metrics(snapshot: ChannelSnapshot) -> ChannelMetrics:
     for post in snapshot.posts:
         if any(m.is_forwarded for m in post.messages):
             forwarded += 1
-        if any(_has_text(m) for m in post.messages):
+        if post_has_text(post):
             with_text += 1
 
         # Album components can share the same audience

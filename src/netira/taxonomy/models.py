@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -17,6 +17,8 @@ class Category(BaseModel):
     id: str
     name: str
     description: str
+    role: Literal["narrative", "unrelated", "insufficient_evidence"] = "narrative"
+    flag_for_review: bool = False
 
 
 class Taxonomy(BaseModel):
@@ -24,6 +26,7 @@ class Taxonomy(BaseModel):
 
     name: str
     version: str
+    analysis_mode: Literal["topic", "endorsement"] = "topic"
     categories: tuple[Category, ...] = Field(min_length=1)
 
     @field_validator("categories", mode="before")
@@ -38,4 +41,9 @@ class Taxonomy(BaseModel):
             if category.id in seen:
                 raise ValueError(f"Duplicate category ID {category.id!r}")
             seen.add(category.id)
+        roles = [c.role for c in self.categories if c.role != "narrative"]
+        if len(set(roles)) != len(roles):
+            raise ValueError("Duplicate fallback role")
+        if len(roles) == len(self.categories):
+            raise ValueError("At least one narrative category is required")
         return self

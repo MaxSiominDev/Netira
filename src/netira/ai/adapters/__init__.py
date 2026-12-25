@@ -5,13 +5,10 @@ import httpx2
 from openai import AsyncOpenAI, Omit
 
 from netira.ai.client import LLMClient
-from netira.ai.errors import ModelError
 from netira.config import Settings
 
 from .chat import ChatCompletionsClient
 from .responses import ResponsesClient
-
-MAX_REQUEST_BYTES = 256 * 1024
 
 
 class _EndpointClient(AsyncOpenAI):
@@ -25,11 +22,6 @@ class _EndpointClient(AsyncOpenAI):
         }
 
 
-async def _check_size(request: httpx2.Request) -> None:
-    if len(request.content) > MAX_REQUEST_BYTES:
-        raise ModelError("MODEL_REQUEST_TOO_LARGE")
-
-
 @asynccontextmanager
 async def open_client(
     settings: Settings, *, transport: httpx2.AsyncBaseTransport | None = None
@@ -39,7 +31,6 @@ async def open_client(
         transport=transport,
         follow_redirects=False,
         trust_env=False,
-        event_hooks={"request": [_check_size]},
     ) as http:
         sdk = _EndpointClient(
             api_key=key,

@@ -83,6 +83,7 @@ def _message_row(message: MessageSnapshot, position: int) -> MessageRow:
         forward_channel_id=message.forward_channel_id,
         forward_name=message.forward_name,
         entities=[asdict(entity) for entity in message.entities],
+        media_type=message.media_type,
         poll=asdict(message.poll) if message.poll is not None else None,
     )
 
@@ -129,5 +130,6 @@ def _to_message(row: MessageRow) -> MessageSnapshot:
         forward_channel_id=row.forward_channel_id,
         forward_name=row.forward_name,
         entities=tuple(MessageEntity(**entity) for entity in row.entities),
+        media_type=row.media_type,
         poll=poll,
     )

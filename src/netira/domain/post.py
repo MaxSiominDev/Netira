@@ -36,6 +36,7 @@ class MessageSnapshot:
     forward_name: str | None = None
     entities: tuple[MessageEntity, ...] = ()
     poll: PollSnapshot | None = None
+    media_type: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.message_id) is not int or self.message_id <= 0:

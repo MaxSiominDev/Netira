@@ -286,29 +286,57 @@ def test_correction_includes_previous_answer_and_strict_nested_schema(
     assert "default" not in reference["properties"]["source"]
 
 
-def test_size_ceiling_includes_schema_history_and_escaped_input() -> None:
+@pytest.mark.parametrize("api", ["responses", "chat_completions"])
+@pytest.mark.parametrize("overflow", [True, False])
+def test_large_requests_reach_provider_once(
+    api: str, overflow: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NETIRA_LLM_API", api)
     requests: list[httpx2.Request] = []
+    text = "x" * 270_000
 
     def handle(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
-        return responses(message(FINAL))
+        if overflow:
+            return httpx2.Response(
+                400, json={"error": {"code": "context_length_exceeded"}}
+            )
+        if api == "responses":
+            return responses(message(FINAL))
+        return chat("stop", content=FINAL)
 
-    async def generate() -> None:
-        async with open_client(
-            Settings(), transport=httpx2.MockTransport(handle)
-        ) as client:
-            await client.generate(replace(QUESTION, input="x" * 100_000))
-            with pytest.raises(ModelError, match="MODEL_REQUEST_TOO_LARGE") as exc:
-                await client.generate(replace(QUESTION, input="\n" * 81_072))
-            assert not isinstance(exc.value, TransientModelError)
+    with open_store(tmp_path) as store:
+        run = store.create_run("seed")
+        executor = LLMRequestExecutor(store, timeout_seconds=5)
 
-    asyncio.run(generate())
+        async def generate() -> ModelResponse:
+            async with open_client(
+                Settings(), transport=httpx2.MockTransport(handle)
+            ) as client:
+                return await executor.execute(
+                    run.id, client, replace(QUESTION, input=text)
+                )
+
+        if overflow:
+            with pytest.raises(ModelError, match="MODEL_CONTEXT_EXCEEDED"):
+                asyncio.run(generate())
+        else:
+            assert asyncio.run(generate()).output == FINAL
+        assert store.get_run(run.id).llm_requests_used == 1
     assert len(requests) == 1
+    assert text.encode() in requests[0].content
 
 
 @pytest.mark.parametrize(
     ("response", "error"),
     [
+        (
+            httpx2.Response(
+                200,
+                json={"status": "failed", "error": {"code": "context_length_exceeded"}},
+            ),
+            "MODEL_CONTEXT_EXCEEDED",
+        ),
         (responses(FUNCTION, FUNCTION), "MODEL_MULTIPLE_CALLS"),
         (responses({**FUNCTION, "call_id": " "}), "MODEL_INVALID_RESPONSE"),
         (responses({**FUNCTION, "arguments": {}}), "MODEL_INVALID_RESPONSE"),
