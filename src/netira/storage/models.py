@@ -148,3 +148,103 @@ class MessageRow(Base):
     forward_name: Mapped[str | None]
     entities: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
     poll: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    media_type: Mapped[str | None]
+
+
+class AnalysisConfigRow(Base):
+    __tablename__ = "analysis_configs"
+
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("runs.id"), primary_key=True)
+    config: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class SelectionRow(Base):
+    __tablename__ = "channel_selections"
+
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("runs.id"), primary_key=True)
+    status: Mapped[StepStatus]
+    error_code: Mapped[str | None]
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+
+
+class ProfileRow(Base):
+    __tablename__ = "channel_profiles"
+
+    channel_snapshot_id: Mapped[int] = mapped_column(
+        ForeignKey("channel_snapshots.id"), primary_key=True
+    )
+    status: Mapped[StepStatus]
+    error_code: Mapped[str | None]
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+
+
+class BatchRow(Base):
+    __tablename__ = "classification_batches"
+
+    channel_snapshot_id: Mapped[int] = mapped_column(
+        ForeignKey("channel_snapshots.id"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(primary_key=True)
+    post_ids: Mapped[list[int]] = mapped_column(JSON)
+    status: Mapped[StepStatus]
+    error_code: Mapped[str | None]
+    posts: Mapped[list["ClassificationRow"]] = relationship(
+        order_by=lambda: ClassificationRow.position
+    )
+
+
+class ClassificationRow(Base):
+    __tablename__ = "post_classifications"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["channel_snapshot_id", "first_message_id"],
+            ["post_snapshots.channel_snapshot_id", "post_snapshots.first_message_id"],
+        ),
+        ForeignKeyConstraint(
+            ["channel_snapshot_id", "batch_number"],
+            [
+                "classification_batches.channel_snapshot_id",
+                "classification_batches.number",
+            ],
+        ),
+    )
+
+    channel_snapshot_id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column("first_message_id", primary_key=True)
+    batch_number: Mapped[int]
+    position: Mapped[int]
+    findings: Mapped[list["FindingRow"]] = relationship(order_by=lambda: FindingRow.id)
+
+
+class FindingRow(Base):
+    __tablename__ = "post_findings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["channel_snapshot_id", "first_message_id"],
+            [
+                "post_classifications.channel_snapshot_id",
+                "post_classifications.first_message_id",
+            ],
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    channel_snapshot_id: Mapped[int]
+    first_message_id: Mapped[int]
+    category_id: Mapped[str]
+    stance: Mapped[str | None]
+    rationale: Mapped[str]
+    evidence: Mapped[list["EvidenceRow"]] = relationship(
+        order_by=lambda: EvidenceRow.id
+    )
+
+
+class EvidenceRow(Base):
+    __tablename__ = "finding_evidence"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    finding_id: Mapped[int] = mapped_column(ForeignKey("post_findings.id"))
+    source_id: Mapped[str]
+    quote: Mapped[str]
+    language: Mapped[str]
+    translation: Mapped[str | None]

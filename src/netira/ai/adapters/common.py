@@ -40,6 +40,8 @@ def _status_error(exc: APIStatusError) -> ModelError:
         or exc.type == "insufficient_quota"
     ):
         return ModelError("MODEL_QUOTA")
+    if exc.code == "context_length_exceeded" or exc.type == "context_length_exceeded":
+        return ModelError("MODEL_CONTEXT_EXCEEDED")
     delay = _retry_after(exc.response.headers.get("retry-after"))
     if status == 408:
         return TransientModelError("MODEL_TIMEOUT", delay)

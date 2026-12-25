@@ -25,6 +25,41 @@ def _poll_text(value: types.TextWithEntities) -> PollText:
     return PollText(value.text, _entities(value.entities))
 
 
+def _media_type(media: types.TypeMessageMedia | None) -> str:
+    if media is None or isinstance(
+        media, (types.MessageMediaEmpty, types.MessageMediaWebPage)
+    ):
+        return "none"
+    if isinstance(media, types.MessageMediaPhoto):
+        return "photo"
+    if isinstance(media, types.MessageMediaPoll):
+        return "poll"
+    if not isinstance(media, types.MessageMediaDocument):
+        return "other"
+
+    document = media.document
+    if isinstance(document, types.Document):
+        attributes = document.attributes
+        if any(isinstance(a, types.DocumentAttributeSticker) for a in attributes):
+            return "sticker"
+        if any(isinstance(a, types.DocumentAttributeAnimated) for a in attributes):
+            return "animation"
+        for attribute in attributes:
+            if isinstance(attribute, types.DocumentAttributeVideo):
+                return (
+                    "video_note" if attribute.round_message or media.round else "video"
+                )
+            if isinstance(attribute, types.DocumentAttributeAudio):
+                return "voice" if attribute.voice or media.voice else "audio"
+    if media.round:
+        return "video_note"
+    if media.voice:
+        return "voice"
+    if media.video:
+        return "video"
+    return "document"
+
+
 def history_item(raw: types.TypeMessage) -> HistoryItem:
     if (
         isinstance(raw, (types.MessageEmpty, types.MessageService))
@@ -55,6 +90,7 @@ def history_item(raw: types.TypeMessage) -> HistoryItem:
         else None,
         forward_name=forward.from_name if forward else None,
         entities=_entities(raw.entities),
+        media_type=_media_type(raw.media),
         poll=poll,
     )
     return HistoryItem(raw.id, message, raw.grouped_id)

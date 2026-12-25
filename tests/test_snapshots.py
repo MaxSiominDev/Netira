@@ -21,6 +21,7 @@ def test_album_round_trip(tmp_path: Path) -> None:
         22,
         OBSERVED,
         text="Read here",
+        media_type="video",
         views=0,
         forwards=5,
         is_forwarded=True,
@@ -28,7 +29,8 @@ def test_album_round_trip(tmp_path: Path) -> None:
         forward_name="Sources",
         entities=(MessageEntity("text_url", 5, 4, "https://t.me/example"),),
     )
-    album = PostSnapshot((message(23), caption), grouped_id=1002)
+    photo = MessageSnapshot(23, OBSERVED, media_type="photo")
+    album = PostSnapshot((photo, caption), grouped_id=1002)
     unknown_source = MessageSnapshot(19, OBSERVED, is_forwarded=True)
     snapshot = ChannelSnapshot(
         92,

@@ -19,6 +19,12 @@ class _TaxonomyLoader(yaml.SafeLoader):
         if self.check_event(AliasEvent):
             raise yaml.YAMLError("YAML aliases are not allowed in a taxonomy")
         node = super().compose_node(parent, index)
+        if (
+            isinstance(node, ScalarNode)
+            and node.tag == "tag:yaml.org,2002:bool"
+            and node.value in ("true", "false")
+        ):
+            return node
         if node.tag != _TAGS[type(node)]:
             raise yaml.YAMLError("Expected a string, mapping or sequence")
         if isinstance(node, MappingNode):

@@ -26,9 +26,12 @@ def _output(response: Response) -> str | ToolCall:
     if response.status == "incomplete":
         raise ModelError("MODEL_INCOMPLETE")
     if response.status == "failed" and response.error:
-        if response.error.code == "server_error":
+        code: str = response.error.code
+        if code == "context_length_exceeded":
+            raise ModelError("MODEL_CONTEXT_EXCEEDED")
+        if code == "server_error":
             raise TransientModelError("MODEL_SERVER_ERROR")
-        if response.error.code == "rate_limit_exceeded":
+        if code == "rate_limit_exceeded":
             raise TransientModelError("MODEL_RATE_LIMIT")
         raise ModelError("MODEL_REQUEST_REJECTED")
     if response.status != "completed" or response.error:

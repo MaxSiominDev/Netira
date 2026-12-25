@@ -121,7 +121,8 @@ def test_model_defaults_do_not_require_live_access() -> None:
     assert settings.llm_request_limit == 40
     assert settings.llm_tool_round_limit == 6
     assert settings.llm_timeout_seconds == 60
-    assert settings.llm_max_output_tokens == 8192
+    assert settings.llm_max_output_tokens == 32768
+    assert settings.classification_batch_size == 50
     with pytest.raises(ValueError, match="NETIRA_OPENAI_API_KEY"):
         settings.llm_credentials()
 
@@ -184,4 +185,12 @@ def test_invalid_model_settings(
 ) -> None:
     monkeypatch.setenv("NETIRA_LLM_" + name, value)
     with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_classification_batch_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NETIRA_CLASSIFICATION_BATCH_SIZE", "12")
+    assert Settings().classification_batch_size == 12
+    monkeypatch.setenv("NETIRA_CLASSIFICATION_BATCH_SIZE", "0")
+    with pytest.raises(ValidationError, match="classification_batch_size"):
         Settings()

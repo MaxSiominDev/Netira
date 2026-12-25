@@ -66,6 +66,7 @@ def test_poll_preserves_text_and_entities_per_option() -> None:
     snapshot = history_item(message).message
 
     assert snapshot is not None and snapshot.poll is not None
+    assert snapshot.media_type == "poll"
     assert snapshot.text is None
     assert snapshot.poll.question.text == "Read @press?"
     assert snapshot.poll.question.entities == (MessageEntity("mention", 5, 6),)
@@ -103,3 +104,53 @@ def test_skip_service_events_and_deleted_messages_but_keep_their_ids() -> None:
 def test_missing_publication_timestamp_is_not_an_empty_post() -> None:
     with pytest.raises(CollectionError):
         history_item(types.Message(id=7, peer_id=PEER))
+
+
+def document(*attributes: types.TypeDocumentAttribute) -> types.MessageMediaDocument:
+    raw = types.Document(
+        1, 0, b"", NOW, "application/octet-stream", 1, 1, list(attributes)
+    )
+    return types.MessageMediaDocument(document=raw)
+
+
+@pytest.mark.parametrize(
+    ("media", "expected"),
+    [
+        (None, "none"),
+        (types.MessageMediaEmpty(), "none"),
+        (types.MessageMediaWebPage(types.WebPageEmpty(1)), "none"),
+        (types.MessageMediaPhoto(), "photo"),
+        (types.MessageMediaDice(1, "dice"), "other"),
+        (types.MessageMediaDocument(video=True), "video"),
+        (types.MessageMediaDocument(voice=True), "voice"),
+        (types.MessageMediaDocument(round=True, video=True), "video_note"),
+        (document(), "document"),
+        (document(types.DocumentAttributeAudio(5)), "audio"),
+        (document(types.DocumentAttributeAudio(5, voice=True)), "voice"),
+        (document(types.DocumentAttributeVideo(1, 1, 1)), "video"),
+        (
+            document(types.DocumentAttributeVideo(1, 1, 1, round_message=True)),
+            "video_note",
+        ),
+        (
+            document(
+                types.DocumentAttributeVideo(1, 1, 1), types.DocumentAttributeAnimated()
+            ),
+            "animation",
+        ),
+        (
+            document(
+                types.DocumentAttributeVideo(1, 1, 1),
+                types.DocumentAttributeSticker("", types.InputStickerSetEmpty()),
+            ),
+            "sticker",
+        ),
+    ],
+)
+def test_attachment_metadata(
+    media: types.TypeMessageMedia | None, expected: str
+) -> None:
+    raw = types.Message(id=7, peer_id=PEER, date=NOW, media=media)
+    message = history_item(raw).message
+    assert message is not None
+    assert message.media_type == expected
