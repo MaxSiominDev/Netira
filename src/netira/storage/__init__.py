@@ -1,8 +1,15 @@
 from .database import open_store
-from .errors import NotFoundError, SchemaError, StateError, StoreBusyError
+from .errors import (
+    BudgetExhaustedError,
+    NotFoundError,
+    SchemaError,
+    StateError,
+    StoreBusyError,
+)
 from .run_store import RunStore
 
 __all__ = [
+    "BudgetExhaustedError",
     "NotFoundError",
     "RunStore",
     "SchemaError",

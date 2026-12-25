@@ -32,6 +32,8 @@ class Run:
     post_limit: int
     status: RunStatus
     created_at: datetime
+    telegram_request_limit: int
+    telegram_requests_used: int
 
 
 @dataclass(frozen=True, slots=True)

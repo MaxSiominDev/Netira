@@ -1,0 +1,184 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from netira.domain import ChannelSnapshot, MessageEntity, MessageSnapshot, PostSnapshot
+from netira.domain.candidate import is_handle
+from netira.domain.post import PollSnapshot, PollText
+from netira.extraction import extract_candidates
+
+OBSERVED = datetime(2026, 12, 4, tzinfo=UTC)
+PUBLISHED = OBSERVED - timedelta(days=1)
+
+
+def channel(*posts: PostSnapshot, description: str | None = None) -> ChannelSnapshot:
+    return ChannelSnapshot(
+        123, OBSERVED, "Seed", username="Seed", description=description, posts=posts
+    )
+
+
+def test_group_by_handle_keep_source_evidence_and_count_albums_once() -> None:
+    album = PostSnapshot(
+        (
+            MessageSnapshot(13, PUBLISHED, text="Via @News and @news"),
+            MessageSnapshot(12, PUBLISHED, text="More at https://t.me/NEWS/123?single"),
+        ),
+        grouped_id=8,
+    )
+    post = PostSnapshot((MessageSnapshot(11, PUBLISHED, text="@news"),))
+    snapshot = channel(album, post, description="See t.me/s/News.")
+
+    (candidate,) = extract_candidates(snapshot)
+
+    assert candidate.target == "news"
+    assert candidate.reference_count == 5
+    assert candidate.distinct_post_count == 2
+    first, second, link, other, description = candidate.references
+    assert first.kind == "mention"
+    assert first.origin == "message"
+    assert first.value == "@News"
+    assert first.excerpt == "Via @News and @news"
+    assert first.timestamp == PUBLISHED
+    assert first.source_channel_id == snapshot.channel_id
+    assert first.post_id == second.post_id == link.post_id == 12
+    assert first.message_id == second.message_id == 13
+    assert link.value == "https://t.me/NEWS/123?single"
+    assert link.kind == "link"
+    assert link.message_id == 12
+    assert other.post_id == 11
+    assert description.origin == "description"
+    assert description.timestamp == OBSERVED
+    assert description.message_id is description.post_id is None
+
+
+def test_keep_forward_channel_id_separate_from_historical_handle() -> None:
+    posts = (
+        PostSnapshot(
+            (
+                MessageSnapshot(
+                    5,
+                    PUBLISHED,
+                    text="@News",
+                    is_forwarded=True,
+                    forward_channel_id=456,
+                    forward_name="News",
+                ),
+            )
+        ),
+        PostSnapshot(
+            (MessageSnapshot(4, PUBLISHED, is_forwarded=True, forward_channel_id=456),)
+        ),
+        PostSnapshot(
+            (MessageSnapshot(3, PUBLISHED, is_forwarded=True, forward_name="@unknown"),)
+        ),
+        PostSnapshot(
+            (MessageSnapshot(2, PUBLISHED, is_forwarded=True, forward_channel_id=123),)
+        ),
+    )
+    by_id, by_name = extract_candidates(channel(*posts))
+    assert by_id.target == "id:456"
+    assert by_id.reference_count == by_id.distinct_post_count == 2
+    assert by_id.references[0].kind == "forward"
+    assert by_id.references[0].value == 456
+    assert by_id.references[1].message_id == 4
+    assert by_name.target == "news"
+
+
+def test_entity_targets_override_labels_and_do_not_duplicate_plain_text() -> None:
+    message = MessageSnapshot(
+        8,
+        PUBLISHED,
+        text="📢 @wrong @right t.me/Mixed @extra",
+        entities=(
+            MessageEntity("bold", 0, 34),
+            MessageEntity("text_url", 3, 6, "https://t.me/Actual/12"),
+            MessageEntity("mention", 10, 6),
+            MessageEntity("url", 17, 10),
+        ),
+    )
+    candidates = extract_candidates(channel(PostSnapshot((message,))))
+    assert [item.target for item in candidates] == ["actual", "right", "mixed", "extra"]
+    assert all(item.reference_count == 1 for item in candidates)
+    assert candidates[0].references[0].value == "https://t.me/Actual/12"
+    assert candidates[0].references[0].excerpt == message.text
+
+
+def test_bad_entity_boundaries_do_not_create_false_evidence() -> None:
+    message = MessageSnapshot(
+        1,
+        PUBLISHED,
+        text="📢 read @real",
+        entities=tuple(
+            MessageEntity("text_url", offset, length, "https://t.me/bogus")
+            for offset, length in [(-1, 2), (1, 3), (0, 1), (0, 0), (3, 500)]
+        ),
+    )
+    (candidate,) = extract_candidates(channel(PostSnapshot((message,))))
+    assert candidate.target == "real"
+
+
+def test_ignore_non_channel_entities_even_when_label_looks_public() -> None:
+    message = MessageSnapshot(
+        1,
+        PUBLISHED,
+        text="@person t.me/false",
+        entities=(
+            MessageEntity("mention_name", 0, 7),
+            MessageEntity("text_url", 8, 10, "https://example.org"),
+        ),
+    )
+    assert extract_candidates(channel(PostSnapshot((message,)))) == ()
+
+
+def test_poll_references_have_distinct_origins() -> None:
+    poll = PollSnapshot(
+        PollText("Read @source?"),
+        (
+            PollText("No"),
+            PollText("Yes", (MessageEntity("text_url", 0, 3, "t.me/source"),)),
+        ),
+    )
+    message = MessageSnapshot(3, PUBLISHED, poll=poll)
+    (candidate,) = extract_candidates(channel(PostSnapshot((message,))))
+    question, answer = candidate.references
+    assert question.origin == "poll_question"
+    assert question.excerpt == poll.question.text
+    assert answer.origin == "poll_answer"
+    assert answer.answer_index == 1
+    assert answer.excerpt == "Yes"
+    assert candidate.distinct_post_count == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "mail@example.org, mail@sample, x@t.me/other, @@repeat",
+        "t.me/c/123/456 t.me/+invite t.me/joinchat/invite",
+        "t.me/addstickers/pack t.me/share/url?url=t.me/other t.me/proxy?server=host",
+        "t.me/oauth t.me/s/ t.me/12345 t.me/s/Example/no",
+        "not.me/other example.t.me/other https://t.me.example.org/news",
+        "https://example.org/t.me/other https://example.org/@news",
+        "tg://resolve?domain=@other example.org?url=t.me/other",
+        "t.me/bad-name @bad-name @mixedЖ @1invalid @" + "a" * 33,
+        "t.me/SeEd/123 @seed",
+    ],
+)
+def test_skip_false_candidates(text: str) -> None:
+    assert extract_candidates(channel(description=text)) == ()
+
+
+def test_description_only_and_public_previews() -> None:
+    snapshot = channel(
+        description="(@First), HTTPS://T.ME/s/second/55. t.me/Third_name"
+    )
+    candidates = extract_candidates(snapshot)
+    assert [item.target for item in candidates] == ["first", "second", "third_name"]
+    assert all(item.distinct_post_count == 0 for item in candidates)
+
+
+def test_bare_handle_validation() -> None:
+    assert is_handle("Name_123")
+    assert is_handle("a" * 32)
+    assert not any(
+        is_handle(name) for name in ("", "@news", "id:1", "3rd", "a" * 33, "héllo")
+    )

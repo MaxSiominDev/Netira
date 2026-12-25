@@ -18,9 +18,18 @@ from netira.domain import (
 )
 from netira.domain.identifiers import validate_channel_id
 
-from .errors import NotFoundError, StateError
+from .errors import BudgetExhaustedError, NotFoundError, StateError
 from .mapping import snapshot_row, to_run, to_snapshot, to_step
-from .models import ChannelRow, PostRow, RunRow, SnapshotRow, StepRow
+from .models import (
+    ChannelRow,
+    PostRow,
+    RunRow,
+    SnapshotRow,
+    StepRow,
+    TelegramCooldownRow,
+)
+
+_SESSION_ID = "telegram.session"
 
 
 def _target(value: str) -> str:
@@ -53,12 +62,12 @@ def _get_step(session: Session, step_id: int) -> StepRow:
     step = session.get(StepRow, step_id)
     if step is None:
         raise NotFoundError(f"Unknown step {step_id}")
-    _running(session, step.run_id)
     return step
 
 
 def _active_step(session: Session, attempt: Attempt) -> StepRow:
     step = _get_step(session, attempt.step_id)
+    _running(session, step.run_id)
     if step.status != StepStatus.RUNNING or step.attempt_count != attempt.number:
         raise StateError(
             f"Attempt {attempt.number} of step {step.id} is no longer active"
@@ -74,6 +83,28 @@ def _has_snapshot(session: Session, run_id: UUID, channel_id: int) -> bool:
 def _complete(step: StepRow) -> None:
     step.status = StepStatus.COMPLETED
     step.finished_at = datetime.now(UTC)
+
+
+def _fail(step: StepRow, error_code: str, deadline: datetime | None = None) -> None:
+    step.status = StepStatus.FAILED
+    step.error_code = error_code
+    step.retry_after_utc = deadline
+    step.finished_at = datetime.now(UTC)
+
+
+def _extend_cooldown(session: Session, method: str, deadline: datetime) -> datetime:
+    if deadline.utcoffset() is None:
+        raise ValueError("Retry deadline requires a timezone")
+    deadline = deadline.astimezone(UTC)
+    row = session.get(TelegramCooldownRow, (_SESSION_ID, method))
+    if row is None:
+        row = TelegramCooldownRow(
+            session_id=_SESSION_ID, method=method, retry_after_utc=deadline
+        )
+        session.add(row)
+    elif row.retry_after_utc < deadline:
+        row.retry_after_utc = deadline
+    return row.retry_after_utc
 
 
 class RunStore:
@@ -102,15 +133,21 @@ class RunStore:
                 .values(status=RunStatus.INTERRUPTED)
             )
 
-    def create_run(self, seed: str, post_limit: int = 50) -> Run:
+    def create_run(
+        self, seed: str, post_limit: int = 50, *, telegram_request_limit: int = 60
+    ) -> Run:
         target = _target(seed)
         if type(post_limit) is not int or post_limit <= 0:
             raise ValueError("Post limit must be a positive integer")
+        if type(telegram_request_limit) is not int or telegram_request_limit <= 0:
+            raise ValueError("Telegram request limit must be a positive integer")
         with self._transaction() as session:
             run = RunRow(
                 id=uuid4(),
                 seed_input=seed,
                 post_limit=post_limit,
+                telegram_request_limit=telegram_request_limit,
+                telegram_requests_used=0,
                 status=RunStatus.RUNNING,
                 created_at=datetime.now(UTC),
             )
@@ -139,6 +176,10 @@ class RunStore:
             _get_run(session, run_id)
             return tuple(to_step(step) for step in _steps(session, run_id))
 
+    def get_step(self, step_id: int) -> RunStep:
+        with self._transaction() as session:
+            return to_step(_get_step(session, step_id))
+
     def resume_run(self, run_id: UUID) -> Run:
         with self._transaction() as session:
             run = _get_run(session, run_id)
@@ -163,25 +204,30 @@ class RunStore:
         target = _target(target)
         with self._transaction() as session:
             _running(session, run_id)
-            step = session.scalar(
-                select(StepRow).filter_by(
-                    run_id=run_id, role=StepRole.SELECTED, target=target
-                )
+            selected = [
+                step
+                for step in _steps(session, run_id)
+                if step.role == StepRole.SELECTED
+            ]
+            for step in selected:
+                if step.target == target:
+                    return to_step(step)
+            if len(selected) >= 5:
+                raise StateError("A run can select at most five targets")
+            step = StepRow(
+                run_id=run_id,
+                role=StepRole.SELECTED,
+                target=target,
+                status=StepStatus.PENDING,
             )
-            if step is None:
-                step = StepRow(
-                    run_id=run_id,
-                    role=StepRole.SELECTED,
-                    target=target,
-                    status=StepStatus.PENDING,
-                )
-                session.add(step)
-                session.flush()
+            session.add(step)
+            session.flush()
             return to_step(step)
 
     def start_step(self, step_id: int) -> Attempt:
         with self._transaction() as session:
             step = _get_step(session, step_id)
+            _running(session, step.run_id)
             if step.status not in (StepStatus.PENDING, StepStatus.FAILED):
                 raise StateError(f"Cannot start a {step.status} step")
             now = datetime.now(UTC)
@@ -194,6 +240,56 @@ class RunStore:
             step.error_code = None
             step.retry_after_utc = None
             return Attempt(step.id, step.attempt_count)
+
+    def reserve_telegram_request(self, attempt: Attempt) -> int:
+        with self._transaction() as session:
+            step = _active_step(session, attempt)
+            used: int | None = session.scalar(
+                update(RunRow)
+                .where(
+                    RunRow.id == step.run_id,
+                    RunRow.telegram_requests_used < RunRow.telegram_request_limit,
+                )
+                .values(telegram_requests_used=RunRow.telegram_requests_used + 1)
+                .returning(RunRow.telegram_requests_used)
+            )
+            if used is None:
+                raise BudgetExhaustedError("Telegram request budget exhausted")
+            return used
+
+    def exhaust_budget(self, attempt: Attempt) -> None:
+        with self._transaction() as session:
+            step = _active_step(session, attempt)
+            run = _get_run(session, step.run_id)
+            if run.telegram_requests_used < run.telegram_request_limit:
+                raise StateError("Telegram request budget remains")
+            run.status = RunStatus.FAILED
+            for target in _steps(session, run.id):
+                if target.status in (StepStatus.PENDING, StepStatus.RUNNING):
+                    _fail(target, "BUDGET_EXHAUSTED")
+                elif (
+                    target.role == StepRole.SEED
+                    and target.status == StepStatus.COMPLETED
+                ):
+                    run.status = RunStatus.PARTIAL
+
+    def get_cooldown(self, method: str) -> datetime | None:
+        with self._transaction() as session:
+            row = session.get(TelegramCooldownRow, (_SESSION_ID, method))
+            return row.retry_after_utc if row else None
+
+    def record_cooldown(self, method: str, retry_after_utc: datetime) -> None:
+        with self._transaction() as session:
+            _extend_cooldown(session, method, retry_after_utc)
+
+    def interrupt_for_flood(
+        self, attempt: Attempt, method: str, retry_after_utc: datetime
+    ) -> None:
+        with self._transaction() as session:
+            step = _active_step(session, attempt)
+            deadline = _extend_cooldown(session, method, retry_after_utc)
+            _fail(step, "FLOOD_WAIT", deadline)
+            _get_run(session, step.run_id).status = RunStatus.INTERRUPTED
 
     def bind_channel(self, attempt: Attempt, channel_id: int) -> RunStep:
         validate_channel_id(channel_id)
@@ -238,10 +334,7 @@ class RunStore:
             retry_after_utc = retry_after_utc.astimezone(UTC)
         with self._transaction() as session:
             step = _active_step(session, attempt)
-            step.status = StepStatus.FAILED
-            step.error_code = error_code
-            step.retry_after_utc = retry_after_utc
-            step.finished_at = datetime.now(UTC)
+            _fail(step, error_code, retry_after_utc)
             return to_step(step)
 
     def load_channel_snapshot(self, run_id: UUID, channel_id: int) -> ChannelSnapshot:

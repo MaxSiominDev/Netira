@@ -13,6 +13,18 @@ class MessageEntity:
 
 
 @dataclass(frozen=True, slots=True)
+class PollText:
+    text: str
+    entities: tuple[MessageEntity, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PollSnapshot:
+    question: PollText
+    answers: tuple[PollText, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class MessageSnapshot:
     message_id: int
     published_at: datetime
@@ -23,6 +35,7 @@ class MessageSnapshot:
     forward_channel_id: int | None = None
     forward_name: str | None = None
     entities: tuple[MessageEntity, ...] = ()
+    poll: PollSnapshot | None = None
 
     def __post_init__(self) -> None:
         if type(self.message_id) is not int or self.message_id <= 0:

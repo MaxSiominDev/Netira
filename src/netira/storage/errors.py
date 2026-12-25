@@ -10,5 +10,9 @@ class StateError(RuntimeError):
     pass
 
 
+class BudgetExhaustedError(RuntimeError):
+    pass
+
+
 class NotFoundError(LookupError):
     pass

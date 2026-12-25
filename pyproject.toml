@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.16,<3",
     "sqlalchemy>=2.0,<3",
+    "telethon>=1.45,<2",
 ]
 
 [build-system]
@@ -30,6 +31,16 @@ extend-select = ["I", "UP", "B"]
 strict = true
 python_version = "3.12"
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = [
+    "telethon.*",
+    "win32security",
+    "win32api",
+    "win32con",
+    "ntsecuritycon",
+]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,10 +1,13 @@
 from dataclasses import asdict
+from typing import Any
 from uuid import UUID
 
 from netira.domain import (
     ChannelSnapshot,
     MessageEntity,
     MessageSnapshot,
+    PollSnapshot,
+    PollText,
     PostSnapshot,
     Run,
     RunStep,
@@ -21,6 +24,8 @@ def to_run(row: RunRow, seed_step_id: int) -> Run:
         post_limit=row.post_limit,
         status=row.status,
         created_at=row.created_at,
+        telegram_request_limit=row.telegram_request_limit,
+        telegram_requests_used=row.telegram_requests_used,
     )
 
 
@@ -76,6 +81,7 @@ def _message_row(message: MessageSnapshot, position: int) -> MessageRow:
         forward_channel_id=message.forward_channel_id,
         forward_name=message.forward_name,
         entities=[asdict(entity) for entity in message.entities],
+        poll=asdict(message.poll) if message.poll is not None else None,
     )
 
 
@@ -97,7 +103,20 @@ def to_snapshot(row: SnapshotRow) -> ChannelSnapshot:
     )
 
 
+def _poll_text(data: dict[str, Any]) -> PollText:
+    return PollText(
+        text=data["text"],
+        entities=tuple(MessageEntity(**entity) for entity in data["entities"]),
+    )
+
+
 def _to_message(row: MessageRow) -> MessageSnapshot:
+    poll = None
+    if row.poll is not None:
+        poll = PollSnapshot(
+            question=_poll_text(row.poll["question"]),
+            answers=tuple(_poll_text(answer) for answer in row.poll["answers"]),
+        )
     return MessageSnapshot(
         message_id=row.message_id,
         published_at=row.published_at,
@@ -108,4 +127,5 @@ def _to_message(row: MessageRow) -> MessageSnapshot:
         forward_channel_id=row.forward_channel_id,
         forward_name=row.forward_name,
         entities=tuple(MessageEntity(**entity) for entity in row.entities),
+        poll=poll,
     )

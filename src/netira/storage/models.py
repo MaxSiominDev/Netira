@@ -42,13 +42,27 @@ class Base(DeclarativeBase):
 
 class RunRow(Base):
     __tablename__ = "runs"
-    __table_args__ = (CheckConstraint("post_limit > 0"),)
+    __table_args__ = (
+        CheckConstraint("post_limit > 0"),
+        CheckConstraint("telegram_request_limit > 0"),
+        CheckConstraint("telegram_requests_used BETWEEN 0 AND telegram_request_limit"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     seed_input: Mapped[str]
     post_limit: Mapped[int]
     status: Mapped[RunStatus]
     created_at: Mapped[datetime]
+    telegram_request_limit: Mapped[int] = mapped_column(server_default="60")
+    telegram_requests_used: Mapped[int] = mapped_column(server_default="0")
+
+
+class TelegramCooldownRow(Base):
+    __tablename__ = "telegram_cooldowns"
+
+    session_id: Mapped[str] = mapped_column(primary_key=True)
+    method: Mapped[str] = mapped_column(primary_key=True)
+    retry_after_utc: Mapped[datetime]
 
 
 class ChannelRow(Base):
@@ -129,3 +143,4 @@ class MessageRow(Base):
     forward_channel_id: Mapped[int | None]
     forward_name: Mapped[str | None]
     entities: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    poll: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
