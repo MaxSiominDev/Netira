@@ -46,6 +46,8 @@ class RunRow(Base):
         CheckConstraint("post_limit > 0"),
         CheckConstraint("telegram_request_limit > 0"),
         CheckConstraint("telegram_requests_used BETWEEN 0 AND telegram_request_limit"),
+        CheckConstraint("llm_request_limit > 0"),
+        CheckConstraint("llm_requests_used BETWEEN 0 AND llm_request_limit"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -55,6 +57,8 @@ class RunRow(Base):
     created_at: Mapped[datetime]
     telegram_request_limit: Mapped[int] = mapped_column(server_default="60")
     telegram_requests_used: Mapped[int] = mapped_column(server_default="0")
+    llm_request_limit: Mapped[int] = mapped_column(server_default="40")
+    llm_requests_used: Mapped[int] = mapped_column(server_default="0")
 
 
 class TelegramCooldownRow(Base):

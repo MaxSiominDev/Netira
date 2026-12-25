@@ -26,6 +26,8 @@ def to_run(row: RunRow, seed_step_id: int) -> Run:
         created_at=row.created_at,
         telegram_request_limit=row.telegram_request_limit,
         telegram_requests_used=row.telegram_requests_used,
+        llm_request_limit=row.llm_request_limit,
+        llm_requests_used=row.llm_requests_used,
     )
 
 

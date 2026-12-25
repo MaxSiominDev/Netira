@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, PositiveInt, SecretStr, field_validator
+from pydantic import Field, HttpUrl, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -22,9 +22,55 @@ class Settings(BaseSettings):
     telegram_api_hash: SecretStr | None = Field(default=None, repr=False, exclude=True)
     telegram_request_limit: PositiveInt = 60
 
-    @field_validator("telegram_api_id", mode="before")
+    llm_api: Literal["responses", "chat_completions"] = "responses"
+    llm_model: str = "gpt-6-luna"
+    llm_base_url: HttpUrl | None = None
+    openai_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    llm_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    llm_request_limit: PositiveInt = 40
+    llm_tool_round_limit: PositiveInt = 6
+    llm_timeout_seconds: PositiveInt = 60
+    llm_max_output_tokens: PositiveInt = 8192
+
+    @field_validator("llm_model")
     @classmethod
-    def allow_empty_api_id(cls, value: object) -> object:
+    def validate_model(cls, value: str) -> str:
+        if not value.strip() or not value.isprintable():
+            raise ValueError("Invalid model name")
+        return value.strip()
+
+    @field_validator("llm_base_url")
+    @classmethod
+    def validate_endpoint(cls, url: HttpUrl | None) -> HttpUrl | None:
+        if url and any(
+            part is not None
+            for part in (url.username, url.password, url.query, url.fragment)
+        ):
+            raise ValueError(
+                "Model endpoint cannot contain credentials, query or fragment"
+            )
+        return url
+
+    def llm_credentials(self) -> tuple[str, str]:
+        if self.llm_base_url is None:
+            url = "https://api.openai.com/v1"
+            key = self.openai_api_key
+            setting = "NETIRA_OPENAI_API_KEY"
+        else:
+            if "llm_model" not in self.model_fields_set:
+                raise ValueError("Set NETIRA_LLM_MODEL for a custom endpoint")
+            url = str(self.llm_base_url)
+            key = self.llm_api_key
+            setting = "NETIRA_LLM_API_KEY"
+
+        secret = key.get_secret_value().strip() if key else ""
+        if not secret:
+            raise ValueError(f"Set {setting} for model access")
+        return url, secret
+
+    @field_validator("telegram_api_id", "llm_base_url", mode="before")
+    @classmethod
+    def empty_setting_as_none(cls, value: object) -> object:
         return None if value == "" else value
 
     def telegram_credentials(self) -> tuple[int, str]:
