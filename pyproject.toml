@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "Evidence-based analysis of public telegram channels content"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.13,<2",
+    "portalocker>=3,<4",
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.16,<3",
+    "sqlalchemy>=2.0,<3",
 ]
 
 [build-system]
