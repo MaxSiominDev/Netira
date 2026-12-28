@@ -1,0 +1,607 @@
+import asyncio
+import json
+import os
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import AsyncMock
+from uuid import UUID
+
+import pytest
+from pydantic import SecretStr
+
+from netira.ai.client import LLMClient, ModelRequest, ModelResponse, ToolCall
+from netira.ai.errors import ModelError
+from netira.analysis.pipeline import AnalysisPipeline
+from netira.analysis.profile import RecurringTerm
+from netira.config import Settings
+from netira.domain import (
+    ChannelSnapshot,
+    MessageSnapshot,
+    PollSnapshot,
+    PollText,
+    PostSnapshot,
+    RunStatus,
+)
+from netira.reporting import export
+from netira.reporting.dataset import _Evidence, _terms
+from netira.reporting.markdown import render_markdown
+from netira.storage import RunStore, open_store, run_store
+from netira.taxonomy import Category, Taxonomy
+from netira.telegram.collector import TelegramCollector
+from netira.telegram.reader import HistoryItem, HistoryPage, TelegramReader
+
+NOW = datetime(2026, 1, 1, tzinfo=UTC)
+RUN_ID = UUID("b1ced17a-a9c2-48bd-ba90-33e63d542c93")
+SNAPSHOTS = Path(__file__).parent / "snapshots"
+TAXONOMY = Taxonomy(
+    name="Elections",
+    version="1",
+    analysis_mode="endorsement",
+    categories=(
+        Category(
+            id="polls",
+            name="Poll closures",
+            description="Early closure",
+            flag_for_review=True,
+        ),
+    ),
+)
+
+
+def _batch(stance: str) -> str:
+    return json.dumps(
+        {
+            "posts": [
+                {
+                    "post_id": i,
+                    "findings": [
+                        {
+                            "category_id": "polls",
+                            "stance": stance,
+                            "rationale": "Reports on the north gate.",
+                            "evidence": [
+                                {
+                                    "source_id": f"{i}:message_text",
+                                    "quote": "Station 7",
+                                    "language": "en",
+                                    "translation": None,
+                                }
+                            ],
+                        }
+                    ],
+                }
+                for i in [2, 1]
+            ]
+        }
+    )
+
+
+def _profile(endorsement: bool) -> str:
+    return json.dumps(
+        {
+            "classification_status": "classified"
+            if endorsement
+            else "insufficient_evidence",
+            "primary_category": "polls" if endorsement else None,
+            "supporting_post_ids": [2, 1],
+            "summary": {
+                "first": "Two posts discuss a closure.",
+                "second": "Both mention the same station.",
+            },
+            "terms": [{"term": "Station 7", "language": "en", "translation": None}],
+            "shortfall_reason": "Only one recurring term.",
+        }
+    )
+
+
+class Model:
+    model = "test"
+
+    def __init__(self, *, endorsement_batch: str | None = None) -> None:
+        self.turns: Iterator[str | ToolCall] = iter(
+            [
+                ToolCall(
+                    "inspect",
+                    "get_candidate_evidence",
+                    '{"candidate_ids":["c1"],"cursor":null}',
+                ),
+                '{"choices":[{"candidate_id":"c1","rationale":"Repeated forwards.","evidence_ids":["c1:r1","c1:r2"]}]}',
+                ToolCall("read", "get_posts", "{}"),
+                _batch("unclear"),
+                _profile(False),
+                ToolCall("read", "get_posts", "{}"),
+                endorsement_batch or _batch("endorsement"),
+                _profile(True),
+                '{"observations":[{"kind":"shared_topic","evidence_ids":["E1","E3"],"interpretation":"Two posts mention Station 7."}]}',
+            ]
+        )
+        self.calls = 0
+
+    @asynccontextmanager
+    async def open(self, settings: Settings) -> AsyncIterator[LLMClient]:
+        yield self
+
+    async def generate(self, request: ModelRequest) -> ModelResponse:
+        self.calls += 1
+        if request.output_type.__name__ == "Translation":
+            assert isinstance(request.input, str)
+            fields = json.loads(request.input)["fields"]
+            return ModelResponse(
+                json.dumps(
+                    {
+                        "fields": [
+                            {"id": k, "text": "תרגום " + v} for k, v in fields.items()
+                        ]
+                    }
+                )
+            )
+        return ModelResponse(next(self.turns))
+
+
+@pytest.fixture
+def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[RunStore]:
+    monkeypatch.chdir(tmp_path)
+    for k in os.environ.copy():
+        if k.startswith("NETIRA_"):
+            monkeypatch.delenv(k)
+    monkeypatch.setattr(run_store, "uuid4", lambda: RUN_ID)
+    with open_store(tmp_path) as saved:
+        yield saved
+
+
+def _pipeline(store: RunStore, settings: Settings, model: Model) -> AnalysisPipeline:
+    reader = AsyncMock(spec=TelegramReader)
+    reader.resolve_channel.side_effect = [11, 22]
+    reader.get_channel_details.side_effect = [
+        ChannelSnapshot(
+            11,
+            NOW,
+            "Relay",
+            "relay",
+            description="News from @external",
+            subscribers=100,
+        ),
+        ChannelSnapshot(22, NOW, "North Gate", "northgate"),
+    ]
+    poll = PollSnapshot(PollText("Where?"), (PollText("@station"),))
+    reader.get_history.side_effect = [
+        HistoryPage(
+            (
+                HistoryItem(3, MessageSnapshot(3, NOW, media_type="photo")),
+                HistoryItem(
+                    2,
+                    MessageSnapshot(
+                        2,
+                        NOW,
+                        "Station 7 update",
+                        is_forwarded=True,
+                        forward_channel_id=22,
+                        views=5,
+                    ),
+                ),
+                HistoryItem(
+                    1,
+                    MessageSnapshot(
+                        1,
+                        NOW,
+                        "Station 7 news",
+                        is_forwarded=True,
+                        forward_channel_id=22,
+                        poll=poll,
+                    ),
+                ),
+            ),
+            complete=True,
+        ),
+        HistoryPage(
+            (
+                HistoryItem(3, MessageSnapshot(3, NOW, media_type="photo"), 7),
+                HistoryItem(2, MessageSnapshot(2, NOW, "Station 7 is closed"), 7),
+                HistoryItem(1, MessageSnapshot(1, NOW, "Station 7 closed before noon")),
+            ),
+            complete=True,
+        ),
+    ]
+    return AnalysisPipeline(
+        store,
+        TelegramCollector(store, reader),
+        settings,
+        taxonomy=TAXONOMY,
+        client_factory=model.open,
+        reporting=True,
+    )
+
+
+def test_reports_match_the_saved_evidence(store: RunStore, tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path, llm_model="test", openai_api_key=SecretStr("not-exported")
+    )
+    model = Model()
+    pipeline = _pipeline(store, settings, model)
+    run = asyncio.run(pipeline.run("@relay"))
+    assert run.status == RunStatus.COMPLETED
+    result = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert not result.errors
+    assert (result.posts, result.analyzed, result.citations, result.review) == (
+        5,
+        4,
+        4,
+        4,
+    )
+    for path in result.files:
+        assert "not-exported" not in path.read_text(encoding="utf-8")
+    dataset = json.loads(
+        (result.directory / "dataset.json").read_text(encoding="utf-8")
+    )
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    html = (result.directory / "report.html").read_text(encoding="utf-8")
+    for key, citation in dataset["evidence"].items():
+        if f"](#{key.lower()})" in report:
+            assert report.count(f'id="{key.lower()}"') == 1
+            assert f'"{key}"' in html
+        if citation["field"] == "poll_answer":
+            assert citation["answer_index"] == 0 and citation["message_id"] == 1
+    assert dataset["evidence"]["E1"]["channel_id"] == 11
+    assert dataset["evidence"]["E3"]["channel_id"] == 22
+    assert dataset["relationships"][0]["verified"] is True
+    assert dataset["channels"][1]["posts"][0]["grouped_id"] == 7
+    assert dataset["channels"][0]["posts"][0]["classification_status"] == "textless"
+    dataset["run"]["created_at"] = "2026-01-01T00:00:00Z"
+    assert dataset == json.loads(
+        (SNAPSHOTS / "dataset.json").read_text(encoding="utf-8")
+    )
+    assert report == (SNAPSHOTS / "report.md").read_text(encoding="utf-8")
+
+    original = (result.directory / "report.md").read_bytes()
+    for _ in range(2):
+        asyncio.run(pipeline.resume(run.id))
+        translated = asyncio.run(
+            export.export_run(store, run.id, settings, "he", client_factory=model.open)
+        )
+        assert not translated.errors and len(translated.files) == 5
+        assert translated.archived_directory is None
+        translated_path = result.directory / "report.he.md"
+        text = translated_path.read_text(encoding="utf-8")
+        assert "תרגום" in text and '"Station 7"' in text
+        translated_path.unlink()
+        assert (result.directory / "report.md").read_bytes() == original
+    assert model.calls == run.llm_requests_used + 1
+
+
+@pytest.mark.parametrize("limit", [8, 9])
+def test_last_attempt_and_rerender(store: RunStore, tmp_path: Path, limit: int) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test", llm_request_limit=limit)
+    model = Model()
+    pipeline = _pipeline(store, settings, model)
+    run = asyncio.run(pipeline.run("@relay"))
+    assert run.status == (RunStatus.COMPLETED if limit == 9 else RunStatus.PARTIAL)
+    assert store.analysis.load_profile(run.id, 22) is not None
+    directory = tmp_path / "runs" / str(run.id)
+    (directory / "report.html").mkdir(parents=True)
+    failed = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    assert len(failed.files) == 2
+    assert failed.write_failed
+    assert any("report.html" in error for error in failed.errors)
+    assert any("BUDGET_EXHAUSTED" in error for error in failed.errors)
+    (directory / "report.html").rmdir()
+    assert asyncio.run(pipeline.resume(run.id)) == run
+    restored = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert len(restored.files) == 3
+    assert bool(restored.errors) == (limit == 8)
+    issues = json.loads((directory / "dataset.json").read_bytes())["issues"]
+    assert sum(i["code"] == "BUDGET_EXHAUSTED" for i in issues) == (
+        1 if limit == 8 else 0
+    )
+    assert model.calls == limit
+
+
+def test_budget_exhausted_between_batches(store: RunStore, tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        llm_model="test",
+        llm_request_limit=2,
+        classification_batch_size=1,
+    )
+    reader = AsyncMock(spec=TelegramReader)
+    reader.resolve_channel.return_value = 11
+    reader.get_channel_details.return_value = ChannelSnapshot(11, NOW, "Relay")
+    reader.get_history.return_value = HistoryPage(
+        tuple(HistoryItem(i, MessageSnapshot(i, NOW, "Local news")) for i in [2, 1]),
+        complete=True,
+    )
+    model = Model()
+    model.turns = iter(
+        [ToolCall("read", "get_posts", "{}"), '{"posts":[{"post_id":2,"findings":[]}]}']
+    )
+    pipeline = AnalysisPipeline(
+        store,
+        TelegramCollector(store, reader),
+        settings,
+        taxonomy=TAXONOMY,
+        client_factory=model.open,
+        reporting=True,
+    )
+    run = asyncio.run(pipeline.run("@relay"))
+    result = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert run.status == RunStatus.PARTIAL
+    assert model.calls == 2
+    data = json.loads((result.directory / "dataset.json").read_text(encoding="utf-8"))
+    assert data["synthesis_status"] == "skipped"
+    assert any(
+        i["code"] == "BUDGET_EXHAUSTED" and i["stage"] == "model"
+        for i in data["issues"]
+    )
+    assert result.analyzed == 1
+
+
+@pytest.mark.parametrize("reason", ["MODEL_CREDENTIALS", "MODEL_QUOTA"])
+def test_failed_provider_stops_new_translations(
+    store: RunStore, tmp_path: Path, reason: str
+) -> None:
+    class FailingModel(Model):
+        async def generate(self, request: ModelRequest) -> ModelResponse:
+            if self.calls == 2:
+                self.calls += 1
+                raise ModelError(reason)
+            return await super().generate(request)
+
+    model = FailingModel()
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    result = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    assert model.calls == 3
+    assert any(reason in error for error in result.errors)
+    assert (result.directory / "report.md").is_file()
+    assert not (result.directory / "report.he.md").exists()
+
+
+def test_markdown_preserves_quoted_text_and_labels_term_matches() -> None:
+    dataset = json.loads((SNAPSHOTS / "dataset.json").read_text(encoding="utf-8"))
+    term = next(e for e in dataset["evidence"].values() if e["kind"] == "term")
+    term["term"] = "station 7"
+    dataset["channels"][0]["title"] = "one | two\n# fake heading <script>"
+    dataset["observations"][0]["interpretation"] = "[click](https://example.org)"
+    text = render_markdown(dataset, {})
+    assert '"station 7"' not in text
+    assert "Normalized term · station 7" in text
+    assert "<script>" not in text and "\n# fake heading" not in text
+    assert "[click](https" not in text
+
+
+def test_resume_retries_only_the_missing_summary(
+    store: RunStore, tmp_path: Path
+) -> None:
+    class InterruptedSummary(Model):
+        async def generate(self, request: ModelRequest) -> ModelResponse:
+            if self.calls == 8:
+                self.calls += 1
+                raise ModelError("MODEL_REFUSAL")
+            return await super().generate(request)
+
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = InterruptedSummary()
+    pipeline = _pipeline(store, settings, model)
+    partial = asyncio.run(pipeline.run("@relay"))
+    assert partial.status == RunStatus.PARTIAL
+    result = asyncio.run(
+        export.export_run(
+            store, partial.id, settings, "pt-BR", client_factory=model.open
+        )
+    )
+    old_files = {p.name: p.read_bytes() for p in result.files}
+    assert "report.pt-br.md" in old_files and "report.pt-br.html" in old_files
+    notes = [result.directory / name for name in ("report.notes.md", "report.dev.md")]
+    for note in notes:
+        note.write_text("Personal notes", encoding="utf-8")
+    before_resume = store.get_run(partial.id)
+    assert result.profiles == 2
+    assert "Summary unavailable" in (result.directory / "report.md").read_text(
+        encoding="utf-8"
+    )
+    resumed = asyncio.run(pipeline.resume(partial.id))
+    assert resumed.status == RunStatus.COMPLETED
+    assert resumed.llm_requests_used == before_resume.llm_requests_used + 1
+    assert resumed.telegram_requests_used == partial.telegram_requests_used
+    complete = asyncio.run(export.export_run(store, resumed.id, settings, "en"))
+    assert not complete.errors
+    archive = complete.archived_directory
+    assert archive and archive.parent == complete.directory
+    assert {p.name: p.read_bytes() for p in archive.iterdir()} == old_files
+    assert not list(complete.directory.glob("report.pt-br.*"))
+    assert all(note.read_text(encoding="utf-8") == "Personal notes" for note in notes)
+    assert "Two posts mention Station 7." in (
+        complete.directory / "report.md"
+    ).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("version", "post_ids"), [(2, (1, 2, 3)), (3, (1, 3))])
+def test_export_preserves_original_term_matches(
+    version: int, post_ids: tuple[int, ...]
+) -> None:
+    texts = ("Gate closed", "https://example.org/closed", "Closed for repairs")
+    channel = ChannelSnapshot(
+        11,
+        NOW,
+        "Relay",
+        posts=tuple(
+            PostSnapshot((MessageSnapshot(i, NOW, text),))
+            for i, text in enumerate(texts, 1)
+        ),
+    )
+    term = RecurringTerm(
+        term="closed",
+        method="whole_term",
+        post_ids=post_ids,
+        count=len(post_ids),
+        share=len(post_ids) / len(texts),
+        language="en",
+        translation=None,
+    )
+    evidence = _Evidence()
+    matches = _terms(channel, {"closed": term}, evidence, rules_version=version)
+    assert tuple(evidence.items[k]["post_id"] for k in matches["closed"]) == post_ids
+
+
+@pytest.mark.parametrize("failure", ["archive", "retire", "dataset"])
+def test_failed_export_never_mixes_reports_with_changed_dataset(
+    store: RunStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model()
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    previous = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    dataset = previous.directory / "dataset.json"
+    changed = json.loads(dataset.read_bytes())
+    changed["evidence"]["E1"]["quote"] = "Earlier quotation"
+    dataset.write_text(json.dumps(changed), encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in previous.files}
+
+    def unavailable(*args: object, **kwargs: object) -> None:
+        raise OSError("Disk full")
+
+    with monkeypatch.context() as patch:
+        if failure == "archive":
+            patch.setattr(export, "copy2", unavailable)
+        elif failure == "retire":
+            patch.setattr(Path, "unlink", unavailable)
+        else:
+            patch.setattr(export, "_write", unavailable)
+        failed = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert failed.write_failed and not failed.files
+    if failure != "archive":
+        assert failed.archived_directory
+    location = failed.archived_directory or previous.directory
+    assert all(
+        (location / name).read_bytes() == value for name, value in before.items()
+    )
+    repaired = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert not repaired.errors
+    assert not (repaired.directory / "report.he.md").exists()
+    assert json.loads(dataset.read_bytes())["evidence"]["E1"]["quote"] == "Station 7"
+
+
+@pytest.mark.parametrize("target", ["runs", "run", "dataset.json", "report.md"])
+def test_export_does_not_follow_symlinks(
+    store: RunStore, tmp_path: Path, target: str
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    run = asyncio.run(_pipeline(store, settings, Model()).run("@relay"))
+    output = tmp_path / "runs" / str(run.id)
+    link = {"runs": output.parent, "run": output}.get(target, output / target)
+    outside = tmp_path / "outside"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    is_dir = target in {"runs", "run"}
+    if is_dir:
+        outside.mkdir()
+    else:
+        outside.write_bytes(b"untouched")
+    try:
+        link.symlink_to(outside, target_is_directory=is_dir)
+    except OSError:
+        pytest.skip("Symlinks are unavailable")
+    result = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert result.write_failed and link.is_symlink()
+    if is_dir:
+        assert not list(outside.iterdir())
+    else:
+        assert outside.read_bytes() == b"untouched"
+
+
+@pytest.mark.parametrize(
+    ("name", "language", "changed"),
+    [
+        ("report.md", "en", False),
+        ("report.html", "en", True),
+        ("report.dev.md", "dev", True),
+        ("report.dev.html", "dev", False),
+    ],
+)
+def test_export_preserves_personal_files_on_destination_conflict(
+    store: RunStore, tmp_path: Path, name: str, language: str, changed: bool
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model()
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    result = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    if changed:
+        dataset = result.directory / "dataset.json"
+        previous = json.loads(dataset.read_bytes())
+        previous["evidence"]["E1"]["quote"] = "Earlier quotation"
+        dataset.write_text(json.dumps(previous), encoding="utf-8")
+    personal = result.directory / name
+    personal.write_text("# Netira notes", encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in result.directory.iterdir()}
+
+    failed = asyncio.run(
+        export.export_run(store, run.id, settings, language, client_factory=model.open)
+    )
+    assert failed.write_failed and not failed.files and not failed.archived_directory
+    assert any(str(personal) in error for error in failed.errors)
+    assert {p.name: p.read_bytes() for p in result.directory.iterdir()} == before
+
+
+@pytest.mark.parametrize(("stage", "limit"), [("selection", 5), ("synthesis", 10)])
+def test_last_translation_request_updates_partial_report_before_publication(
+    store: RunStore, tmp_path: Path, stage: str, limit: int
+) -> None:
+    class Refusal(Model):
+        async def generate(self, request: ModelRequest) -> ModelResponse:
+            if self.calls == (0 if stage == "selection" else 8):
+                self.calls += 1
+                raise ModelError("MODEL_REFUSAL")
+            return await super().generate(request)
+
+    settings = Settings(data_dir=tmp_path, llm_model="test", llm_request_limit=limit)
+    model = Refusal()
+    if stage == "selection":
+        model.turns = iter(
+            [ToolCall("read", "get_posts", "{}"), _batch("unclear"), _profile(False)]
+        )
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    assert run.status == RunStatus.PARTIAL
+    assert run.llm_requests_used == limit - 1
+    first = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    files = {path.name: path.read_bytes() for path in first.files}
+    assert "report.he.html" in files
+    data = json.loads(files["dataset.json"])
+    assert data["run"]["llm_requests_used"] == limit
+    assert any(issue["stage"] == stage for issue in data["issues"])
+    assert [issue["code"] for issue in data["issues"]].count("BUDGET_EXHAUSTED") == 1
+    second = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert second.archived_directory is None
+    assert all(
+        (second.directory / name).read_bytes() == body for name, body in files.items()
+    )
+
+
+def test_summary_includes_the_stance_quote_from_the_same_finding(
+    store: RunStore, tmp_path: Path
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    batch = json.loads(_batch("endorsement"))
+    for post in batch["posts"]:
+        quotes = post["findings"][0]["evidence"]
+        quotes.append({**quotes[0], "quote": "closed"})
+    model = Model(endorsement_batch=json.dumps(batch))
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    assert run.status == RunStatus.COMPLETED
+    result = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    data = json.loads((result.directory / "dataset.json").read_bytes())
+    # The model cited E3 alone. Only E4 belongs to that same finding.
+    assert data["observations"][0]["evidence_ids"] == ["E1", "E3", "E4"]
+    assert data["evidence"]["E4"]["quote"] == "closed"
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    comparison = next(
+        line for line in report.splitlines() if "Two posts mention" in line
+    )
+    assert "](#e4)" in comparison

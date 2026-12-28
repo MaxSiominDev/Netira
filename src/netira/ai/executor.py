@@ -22,10 +22,12 @@ class LLMRequestExecutor:
         *,
         timeout_seconds: int,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        reserve: Callable[[UUID], int] | None = None,
     ):
         self._store = store
         self._timeout_seconds = timeout_seconds
         self._sleep = sleep
+        self._reserve = reserve or store.reserve_llm_request
 
     def require_budget(self, run_id: UUID) -> None:
         run = self._store.get_run(run_id)
@@ -48,7 +50,7 @@ class LLMRequestExecutor:
     async def _attempt(
         self, run_id: UUID, client: LLMClient, request: ModelRequest, number: int
     ) -> ModelResponse:
-        used = self._store.reserve_llm_request(run_id)
+        used = self._reserve(run_id)
         start = monotonic()
         model = client.model
         outcome = "FAILED"

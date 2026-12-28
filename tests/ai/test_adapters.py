@@ -12,11 +12,15 @@ import pytest
 from pydantic import BaseModel
 
 from netira.ai.adapters import open_client
+from netira.ai.agent import Agent
 from netira.ai.client import ModelRequest, ModelResponse, ToolCall, ToolResult, ToolSpec
 from netira.ai.errors import ModelError, TransientModelError
 from netira.ai.executor import LLMRequestExecutor
+from netira.analysis.classification import classify
 from netira.config import Settings
+from netira.domain import MessageSnapshot, PostSnapshot
 from netira.storage import open_store
+from netira.taxonomy import Category, Taxonomy, load_taxonomy
 
 
 class Evidence(BaseModel, extra="forbid"):
@@ -122,7 +126,9 @@ def test_tool_round_trip_and_retry_preserve_context(
     protocol: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("NETIRA_LLM_API", protocol)
-    settings = Settings(llm_max_output_tokens=90, llm_timeout_seconds=15)
+    settings = Settings(
+        llm_model="gpt-6-luna", llm_max_output_tokens=90, llm_timeout_seconds=15
+    )
     requests: list[httpx2.Request] = []
     use_responses = protocol == "responses"
     replies = iter(
@@ -555,3 +561,67 @@ def test_failed_turn_logs_usage_without_payload(
     assert f"outcome={error} input_tokens=23 output_tokens=7" in caplog.text
     assert "model=versioned-model" in caplog.text
     assert "private text" not in caplog.text
+
+
+@pytest.mark.parametrize("protocol", ["responses", "chat_completions"])
+def test_classification_schema_tracks_the_active_taxonomy(
+    protocol: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NETIRA_LLM_API", protocol)
+    if protocol == "chat_completions":
+        monkeypatch.setenv("NETIRA_LLM_MODEL", "gpt-6-luna")
+    settings = Settings()
+    custom = Taxonomy(
+        name="Transit",
+        version="1",
+        categories=(
+            Category(id="delay", name="Delay", description="Service delay"),
+            Category(
+                id="other", name="Other", description="Unrelated", role="unrelated"
+            ),
+        ),
+    )
+    schemas = []
+    answer = '{"posts":[{"post_id":1,"findings":[]}]}'
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        assert body["model"] == settings.llm_model
+        turns = body["input"] if protocol == "responses" else body["messages"]
+        if len(turns) == 2:
+            assert len(body["tools"]) == 1
+        else:
+            assert "tools" not in body and "parallel_tool_calls" not in body
+        if protocol == "responses":
+            schemas.append(body["text"]["format"]["schema"])
+            if len(body["input"]) == 2:
+                return responses({**FUNCTION, "name": "get_posts", "arguments": "{}"})
+            return responses(message(answer))
+        schemas.append(body["response_format"]["json_schema"]["schema"])
+        if len(body["messages"]) == 2:
+            call = {
+                **CHAT_FUNCTION,
+                "function": {"name": "get_posts", "arguments": "{}"},
+            }
+            return chat("tool_calls", tool_calls=[call])
+        return chat("stop", content=answer)
+
+    async def run() -> None:
+        with open_store(tmp_path) as store:
+            agent = Agent(
+                LLMRequestExecutor(store, timeout_seconds=5), tool_round_limit=1
+            )
+            posts = (PostSnapshot((MessageSnapshot(1, datetime.now(UTC), "News"),)),)
+            for taxonomy in (load_taxonomy(), custom):
+                run_id = store.create_run("@sample").id
+                async with open_client(
+                    settings, transport=httpx2.MockTransport(handle)
+                ) as client:
+                    await classify(agent, client, run_id, taxonomy, posts)
+                assert schemas[-1] == schemas[-2]
+                finding = schemas[-1]["$defs"]["NarrativeFinding"]
+                assert finding["properties"]["category_id"]["enum"] == [
+                    c.id for c in taxonomy.categories if c.role == "narrative"
+                ]
+
+    asyncio.run(run())

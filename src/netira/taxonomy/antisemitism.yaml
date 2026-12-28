@@ -1,12 +1,18 @@
 name: FOA antisemitism
-version: "1.1"
+version: "1.3"
 analysis_mode: endorsement
 categories:
   - id: classic_tropes
     name: Classic antisemitic tropes
     description: >-
-      Anti-Jewish stereotypes or claims blaming Jews collectively
-      for the actions of others. Use this when no more specific category fits.
+      Negative stereotypes or collective blame attributed to Jews as a group.
+      Include claims that public institutions act as agents of Jews as a
+      group against others. Require a stated group trait, behavior or
+      accusation. A Jewish label on a person, institution, product or project
+      alone is insufficient, even when it evokes a familiar trope.
+      Distinguish criticism of a policy or publication from blaming Jews
+      collectively. Use the specific category for claims of control,
+      dehumanization or outright hatred.
   - id: holocaust_denial_distortion
     name: Holocaust denial or distortion
     description: >-
@@ -15,8 +21,10 @@ categories:
   - id: conspiracy_theories
     name: Antisemitic conspiracy theories
     description: >-
-      Claims of covert control or coordinated plots
-      attributed to Jews as a group.
+      Claims that Jews as a group secretly control institutions, direct
+      political decisions or coordinate a plot. Accusing a Jewish ruling
+      clique of running a country qualifies. Being favored or protected by an
+      institution alone does not establish control.
   - id: violent_incitement
     flag_for_review: true
     name: Incitement to violence
@@ -27,8 +35,13 @@ categories:
   - id: anti_jewish_hate_speech
     name: Other anti-Jewish hate speech
     description: >-
-      Other explicit hostility toward Jews or use of
-      dehumanizing language against them.
+      Explicit hostility toward Jews, including calls to punish or exclude
+      Jews as a group, slurs, dehumanization or demonization. Include
+      statements portraying Jews as inherently evil. Apply the same content
+      test to slogans and quotations, even in a rebuttal. Assess the
+      speaker's stance separately. Count a separate slur alongside a
+      stereotype when each has independent wording. Do not duplicate a
+      stereotype simply because it is offensive.
   - id: unrelated_neutral
     role: unrelated
     name: Unrelated or neutral

@@ -2,7 +2,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, PositiveInt
 
-from netira.config import Settings
+from netira.config import ConfigurationError, Settings
 from netira.taxonomy import Taxonomy
 
 from .prompts import prompt_hashes
@@ -28,7 +28,7 @@ class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
             api=settings.llm_api,
             endpoint=settings.llm_endpoint,
             prompt_hashes=prompt_hashes(),
-            rules_version=1,
+            rules_version=4,
             tool_round_limit=settings.llm_tool_round_limit,
             max_output_tokens=settings.llm_max_output_tokens,
         )
@@ -39,4 +39,4 @@ class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
             current = current.model_copy(update={"batch_size": self.batch_size})
         for name in type(self).model_fields:
             if getattr(self, name) != getattr(current, name):
-                raise ValueError(f"Cannot resume with different {name}")
+                raise ConfigurationError(f"Cannot resume with different {name}")

@@ -131,10 +131,9 @@ def test_interrupted_run_creation_does_not_leave_a_collection_only_run(
         assert db.execute("SELECT COUNT(*) FROM analysis_configs").fetchone() == (0,)
 
 
-def test_batch_commit_is_atomic_and_restores_every_source_field(
-    tmp_path: Path, config: AnalysisConfig
-) -> None:
-    result = BatchResult(
+@pytest.fixture
+def result() -> BatchResult:
+    return BatchResult(
         posts=(
             PostClassification(post_id=8, findings=()),
             PostClassification(
@@ -164,6 +163,10 @@ def test_batch_commit_is_atomic_and_restores_every_source_field(
         )
     )
 
+
+def test_batch_commit_is_atomic_and_restores_every_source_field(
+    tmp_path: Path, config: AnalysisConfig, result: BatchResult
+) -> None:
     def interrupt(
         connection: object, cursor: object, statement: str, *args: object
     ) -> None:
@@ -258,3 +261,48 @@ def test_selection_and_steps_survive_incomplete_profiling(
         store.analysis.plan_batches(run.id, 2)
         store.analysis.save_profile(run.id, 2, profile)
         assert store.finish_run(run.id).status == RunStatus.COMPLETED
+
+
+def test_partial_results_keep_their_positions_and_cannot_be_replaced(
+    tmp_path: Path, config: AnalysisConfig, result: BatchResult
+) -> None:
+    news, poll = result.posts
+    saved = BatchResult(posts=(poll,))
+    with open_store(tmp_path) as store:
+        run = store.create_run("@news", analysis_config=config)
+        collect(store, run.seed_step_id)
+        store.analysis.plan_batches(run.id, 17)
+        store.analysis.save_batch(run.id, 17, 0, saved, partial=True)
+        store.analysis.fail_batch(run.id, 17, 0, "TIMEOUT")
+        with pytest.raises(StateError, match="incomplete sample"):
+            store.analysis.save_profile(
+                run.id, 17, textless_profile(config.taxonomy, ())
+            )
+        assert store.finish_run(run.id).status == RunStatus.PARTIAL
+
+    with open_store(tmp_path) as store:
+        store.resume_run(run.id)
+        _, (batch,) = store.analysis.plan_batches(run.id, 17)
+        assert batch.result == saved
+        assert batch.error_code == "TIMEOUT"
+        assert batch.pending_ids == (8,)
+        with pytest.raises(StateError, match="replace"):
+            store.analysis.save_batch(
+                run.id,
+                17,
+                0,
+                BatchResult(posts=(news, PostClassification(post_id=7, findings=()))),
+            )
+        with pytest.raises(StateError, match="duplicate"):
+            store.analysis.save_batch(run.id, 17, 0, BatchResult(posts=(news, news)))
+        with pytest.raises(StateError, match="pending"):
+            store.analysis.save_batch(
+                run.id, 17, 0, BatchResult(posts=(news,)), partial=True
+            )
+        assert store.analysis.load_batches(run.id, 17) == (batch,)
+        complete = store.analysis.save_batch(run.id, 17, 0, BatchResult(posts=(news,)))
+        assert complete.posts == (news, poll)
+        (restored,) = store.analysis.load_batches(run.id, 17)
+        assert restored.result == complete
+        assert not restored.pending_ids
+        assert restored.error_code is None

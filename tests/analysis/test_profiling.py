@@ -13,7 +13,13 @@ from netira.ai.executor import LLMRequestExecutor
 from netira.analysis.classification import BatchResult, classify
 from netira.analysis.profile import ChannelProfile, profile
 from netira.analysis.terms import TermIndex
-from netira.domain import MessageSnapshot, PollSnapshot, PollText, PostSnapshot
+from netira.domain import (
+    MessageEntity,
+    MessageSnapshot,
+    PollSnapshot,
+    PollText,
+    PostSnapshot,
+)
 from netira.taxonomy import Category, Taxonomy, load_taxonomy
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -130,10 +136,316 @@ def test_delivery_required_even_for_no_findings(agent: Agent) -> None:
         batch((1, []), (2, [finding("2:message_text", "other")])),
     ],
 )
-def test_reject_entire_invalid_batch(agent: Agent, invalid: str) -> None:
+def test_reject_repeated_invalid_answer(agent: Agent, invalid: str) -> None:
     posts = (post(1, "Case"), post(2, "other", forwarded=True))
     with pytest.raises(ModelError, match="INVALID_EVIDENCE"):
         asyncio.run(classify(agent, Script(GET, invalid, invalid), uuid4(), FOA, posts))
+
+
+def test_only_failed_posts_are_requested_again(agent: Agent) -> None:
+    posts = (post(3, "Delta"), post(9, "Local"), post(1, "Map"))
+    retained = finding("9:message_text", "Local")
+    first = batch(
+        (1, []),
+        (9, [retained]),
+        (3, [finding("3:message_text", "fabricated text")]),
+    )
+    correction = batch((3, [finding("3:message_text", "Delta")]))
+    script = Script(GET, first, ToolCall("retry", "get_posts", "{}"), correction)
+    saved: list[BatchResult] = []
+    result = asyncio.run(
+        classify(agent, script, uuid4(), FOA, posts, on_progress=saved.append)
+    )
+
+    assert saved == [BatchResult.model_validate_json(batch((9, [retained]), (1, [])))]
+    assert [p.post_id for p in result.posts] == [3, 9, 1]
+    assert result.posts[1:] == saved[0].posts
+    feedback = script.requests[2].input
+    assert isinstance(feedback, str)
+    assert '"3"' in feedback and "verbatim" in feedback
+    assert '"9"' not in feedback and "fabricated text" not in feedback
+    tool_result = script.requests[3].input
+    assert isinstance(tool_result, ToolResult)
+    assert [p["post_id"] for p in json.loads(tool_result.output)["posts"]] == [3]
+
+
+def test_two_partial_answers_save_only_new_posts(agent: Agent) -> None:
+    posts = tuple(post(i, "News") for i in [3, 2, 1])
+    first = batch((1, []), (2, []), (2, []))
+    second = batch((2, []), (3, [finding("3:message_text", "invented")]))
+    script = Script(GET, first, second)
+    saved: list[BatchResult] = []
+    with pytest.raises(ModelError, match="INVALID_EVIDENCE"):
+        asyncio.run(
+            classify(agent, script, uuid4(), FOA, posts, on_progress=saved.append)
+        )
+    assert [[p.post_id for p in result.posts] for result in saved] == [[1], [2]]
+    feedback = script.requests[2].input
+    assert isinstance(feedback, str)
+    assert '"2": "duplicate post"' in feedback
+    assert '"3": "missing post"' in feedback
+    assert len(script.requests) == 3
+
+
+def test_repair_cannot_replace_a_saved_finding(agent: Agent) -> None:
+    posts = (post(1, "News"), post(2, "Local"))
+    first = batch((1, [finding("1:message_text", "News")]))
+    script = Script(GET, first, batch((1, []), (2, [])))
+    saved: list[BatchResult] = []
+    with pytest.raises(ModelError, match="INVALID_EVIDENCE"):
+        asyncio.run(
+            classify(agent, script, uuid4(), FOA, posts, on_progress=saved.append)
+        )
+    assert saved == [BatchResult.model_validate_json(first)]
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (
+            {"post_id": 2, "findings": [{"private": "do not echo"}]},
+            "invalid post schema",
+        ),
+        ({"post_id": "private", "findings": []}, "missing post"),
+    ],
+)
+def test_bad_row_does_not_discard_valid_siblings(
+    agent: Agent, bad: dict[str, object], reason: str
+) -> None:
+    first = json.dumps({"posts": [{"post_id": 1, "findings": []}, bad]})
+    posts = (post(1, "News"), post(2, "Local"))
+    script = Script(GET, first, batch((2, [])))
+    saved: list[BatchResult] = []
+    result = asyncio.run(
+        classify(agent, script, uuid4(), FOA, posts, on_progress=saved.append)
+    )
+    assert saved == [BatchResult.model_validate_json(batch((1, [])))]
+    assert result == BatchResult.model_validate_json(batch((1, []), (2, [])))
+    feedback = script.requests[2].input
+    assert isinstance(feedback, str)
+    assert f'"2": "{reason}"' in feedback and "private" not in feedback
+
+
+def test_extra_invalid_row_never_completes_the_batch(agent: Agent) -> None:
+    invalid = '{"posts": [{"post_id": 1, "findings": []}, null]}'
+    script = Script(GET, invalid, invalid)
+    saved: list[BatchResult] = []
+    with pytest.raises(ModelError, match="INVALID_OUTPUT"):
+        asyncio.run(
+            classify(
+                agent,
+                script,
+                uuid4(),
+                FOA,
+                (post(1, "News"),),
+                on_progress=saved.append,
+            )
+        )
+    assert not saved
+
+
+def test_malformed_correction_does_not_lose_valid_posts(agent: Agent) -> None:
+    posts = (post(1, "News"), post(2, "Local"))
+    script = Script(GET, batch((1, [])), "invalid json")
+    saved: list[BatchResult] = []
+    with pytest.raises(ModelError, match="INVALID_OUTPUT"):
+        asyncio.run(
+            classify(agent, script, uuid4(), FOA, posts, on_progress=saved.append)
+        )
+    assert saved == [BatchResult.model_validate_json(batch((1, [])))]
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (finding("1:message_text", "News", category="private"), "narrative category"),
+        (finding("1:message_text", "News", None), "stance is required"),
+        (finding("2:message_text", "News"), "source_id"),
+        (finding("1:message_text", "News"), "non-forwarded"),
+        (finding("1:message_text", "News", "reporting"), "use unclear"),
+        (finding("1:message_text", "News", "rejection"), "use unclear"),
+        (dict(finding("1:message_text", "News"), evidence=[]), "missing evidence"),
+    ],
+)
+def test_feedback_uses_local_reasons_only(
+    agent: Agent, bad: dict[str, object], reason: str
+) -> None:
+    posts = (post(1, "News", forwarded=True),)
+    script = Script(GET, batch((1, [bad])), batch((1, [])))
+    saved: list[BatchResult] = []
+    asyncio.run(classify(agent, script, uuid4(), FOA, posts, on_progress=saved.append))
+    feedback = script.requests[2].input
+    assert isinstance(feedback, str)
+    assert reason in feedback and "private" not in feedback
+    assert not saved
+
+
+@pytest.mark.parametrize(
+    ("text", "quote"),
+    [
+        ("https://example.org/station-closed", "https://example.org/station-closed"),
+        ("Read https://example.org/news?ref=closed", "closed"),
+        ("example.org/station-closed", "station-closed"),
+        ("example.org:8080/station-closed", "station-closed"),
+        ("例子.测试/station-closed", "station-closed"),
+        ("xn--e1afmkfd.xn--p1ai/station-closed", "station-closed"),
+        ("https://example.org/closed Station closed", "closed"),
+        ("@station_closed", "station_closed"),
+        ("@station_closed https://t.me/news", "@station_closed https://t.me/news"),
+    ],
+)
+def test_identifiers_alone_cannot_support_a_finding(
+    agent: Agent, text: str, quote: str
+) -> None:
+    item = finding("1:message_text", quote, None, "closure")
+    client = Script(GET, batch((1, [item])), batch((1, [])))
+    result = asyncio.run(classify(agent, client, uuid4(), ELECTION, (post(1, text),)))
+    assert not result.posts[0].findings
+    assert "outside URLs and handles" in str(client.requests[2].input)
+
+
+@pytest.mark.parametrize(
+    ("text", "quote"),
+    [
+        ("Station closed. https://example.org", "Station closed. https://example.org"),
+        ("https://example.org/closed Station closed", "Station closed"),
+        ("@news駅は閉鎖された", "駅は閉鎖された"),
+        ("https://example.org。駅は閉鎖された。", "駅は閉鎖された"),
+        ("@station reports a closure", "reports a closure"),
+    ],
+)
+def test_captions_can_support_a_finding_alongside_links(
+    agent: Agent, text: str, quote: str
+) -> None:
+    item = finding("1:message_text", quote, None, "closure")
+    client = Script(GET, batch((1, [item])))
+    result = asyncio.run(classify(agent, client, uuid4(), ELECTION, (post(1, text),)))
+    assert result.posts[0].findings[0].evidence[0].quote == quote
+
+
+def test_url_entity_ends_before_caption_without_whitespace(agent: Agent) -> None:
+    text = "🚉https://example.org/route駅は閉鎖された"
+    message = MessageSnapshot(
+        1,
+        NOW,
+        text,
+        entities=(MessageEntity("url", 2, len("https://example.org/route")),),
+    )
+    item = finding("1:message_text", "駅は閉鎖された", None, "closure")
+    client = Script(GET, batch((1, [item])))
+    result = asyncio.run(
+        classify(agent, client, uuid4(), ELECTION, (PostSnapshot((message,)),))
+    )
+    assert result.posts[0].findings
+    assert "entities" not in str(client.requests[1].input)
+
+
+@pytest.mark.parametrize(
+    ("text", "caption", "identifier", "entities"),
+    [
+        ("Staff Sgt.Tamir Nimrodi", "Sgt.Tamir", None, ()),
+        ("היום.הסיפור הפיננסי שלו", "היום.הסיפור", None, ()),
+        ("Contact:closed+tips@example.org", "Contact", "closed", ()),
+        ("Contact news.closed@example.org", "Contact", "org", ()),
+        ("Contact example.org", "Contact", "example", ()),
+        (
+            "🚉Contact news'closed@example.org",
+            "Contact",
+            "news",
+            (MessageEntity("email", 10, len("news'closed@example.org")),),
+        ),
+        ("Contact Sgt.Tamir", "Contact", "Tamir", (MessageEntity("url", 8, 9),)),
+    ],
+)
+def test_terms_and_citations_separate_prose_from_addresses(
+    agent: Agent,
+    text: str,
+    caption: str,
+    identifier: str | None,
+    entities: tuple[MessageEntity, ...],
+) -> None:
+    posts = (PostSnapshot((MessageSnapshot(1, NOW, text, entities=entities),)),)
+    index = TermIndex(posts)
+    assert index.match(caption).count == 1
+    valid = batch((1, [finding("1:message_text", caption, None, "closure")]))
+    if identifier:
+        assert index.match(identifier).count == 0
+        bad = batch((1, [finding("1:message_text", identifier, None, "closure")]))
+        client = Script(GET, bad, valid)
+    else:
+        client = Script(GET, valid)
+    result = asyncio.run(classify(agent, client, uuid4(), ELECTION, posts))
+    assert result.posts[0].findings[0].evidence[0].quote == caption
+
+
+@pytest.mark.parametrize(
+    "caption",
+    [
+        '"Claim"\n\n@source\n@other',
+        '"Claim".',
+        "“Claim” https://example.org/article",
+        "“Claim” - @source",
+        "“Claim”\u00a0@source",
+        "“Claim”\u202f.",
+        "„Claim“",
+        "‘Claim’",
+        "\u00abClaim\u00bb",
+        "「Claim」。",
+        "『Claim』",
+    ],
+)
+def test_standalone_quote_needs_separate_support_for_endorsement(
+    agent: Agent, caption: str
+) -> None:
+    item = finding("1:message_text", "Claim")
+    client = Script(GET, batch((1, [item])), batch((1, [dict(item, stance="unclear")])))
+    result = asyncio.run(classify(agent, client, uuid4(), FOA, (post(1, caption),)))
+    feedback = client.requests[2].input
+    assert isinstance(feedback, str) and "standalone quote" in feedback
+    assert result.posts[0].findings[0].stance == "unclear"
+
+
+@pytest.mark.parametrize(
+    "caption",
+    ['I agree with "Claim"', '"Claim" is right', '"Claim" is "correct"', "“Claim” 👍"],
+)
+def test_commentary_can_support_a_quoted_claim(agent: Agent, caption: str) -> None:
+    client = Script(GET, batch((1, [finding("1:message_text", caption)])))
+    result = asyncio.run(classify(agent, client, uuid4(), FOA, (post(1, caption),)))
+    assert result.posts[0].findings[0].stance == "endorsement"
+
+
+def test_album_can_support_a_quote_with_a_separate_caption(agent: Agent) -> None:
+    album = PostSnapshot(
+        (MessageSnapshot(1, NOW, '"Claim"'), MessageSnapshot(2, NOW, "I agree")),
+        grouped_id=11,
+    )
+    item = finding("1:message_text", "Claim")
+    item["evidence"] = [
+        {"source_id": key, "quote": value, "language": "en", "translation": None}
+        for key, value in (("1:message_text", "Claim"), ("2:message_text", "I agree"))
+    ]
+    client = Script(GET, batch((1, [item])))
+    result = asyncio.run(classify(agent, client, uuid4(), FOA, (album,)))
+    assert result.posts[0].findings[0].stance == "endorsement"
+
+
+def test_nonforwarded_handle_cannot_establish_endorsement(agent: Agent) -> None:
+    album = PostSnapshot(
+        (
+            MessageSnapshot(1, NOW, "Claim", is_forwarded=True),
+            MessageSnapshot(2, NOW, "@news"),
+        ),
+        grouped_id=11,
+    )
+    item = finding("1:message_text", "Claim")
+    item["evidence"] = [
+        {"source_id": key, "quote": value, "language": "en", "translation": None}
+        for key, value in (("1:message_text", "Claim"), ("2:message_text", "@news"))
+    ]
+    client = Script(GET, batch((1, [item])), batch((1, [dict(item, stance="unclear")])))
+    result = asyncio.run(classify(agent, client, uuid4(), FOA, (album,)))
+    assert result.posts[0].findings[0].stance == "unclear"
 
 
 def test_album_and_repeated_poll_options_keep_source_identity(agent: Agent) -> None:
@@ -195,6 +507,47 @@ def test_translations_cannot_replace_mixed_original_quotes(agent: Agent) -> None
 def test_term_boundaries(text: str, query: str, expected: int, method: str) -> None:
     actual = TermIndex((post(1, text),)).match(query)
     assert (actual.count, actual.method) == (expected, method)
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    ["https://example.org/closed", "example.org?ref=closed", "@closed"],
+)
+def test_terms_do_not_match_inside_or_across_identifiers(identifier: str) -> None:
+    posts = (
+        post(1, f"North {identifier}\n gate"),
+        post(2, f"{identifier} Closed."),
+        post(3, identifier),
+    )
+    index = TermIndex(posts)
+    assert index.match("North gate").count == 0
+    assert index.match("closed").post_ids == (2,)
+    assert index.match("closed").share == 1 / 3
+    legacy = TermIndex(posts, include_identifiers=True)
+    assert legacy.match("closed").post_ids == (1, 2, 3)
+
+
+def test_terms_use_visible_poll_and_album_text_with_original_sources() -> None:
+    poll = PollSnapshot(
+        PollText("🚉route", (MessageEntity("url", 2, 5),)),
+        (
+            PollText("https://example.org/closed"),
+            PollText(
+                "Closed", (MessageEntity("text_url", 0, 6, "https://example.org"),)
+            ),
+        ),
+    )
+    album = PostSnapshot(
+        (
+            MessageSnapshot(7, NOW, "@closed", poll=poll),
+            MessageSnapshot(8, NOW, "https://example.org/route North gate"),
+        ),
+        grouped_id=11,
+    )
+    index = TermIndex((album,))
+    assert index.match("route").count == 0
+    assert index.matching_sources("closed")[7].source_id == "7:poll_answer:1"
+    assert index.matching_sources("North gate")[7].text == album.messages[1].text
 
 
 def test_term_index_uses_distinct_text_bearing_posts() -> None:
@@ -261,6 +614,60 @@ def test_reject_invalid_profiles_without_term_tool(agent: Agent, bad: str) -> No
     result = BatchResult.model_validate_json(batch((1, []), (2, [])))
     with pytest.raises(ModelError):
         asyncio.run(profile(agent, Script(bad, bad), uuid4(), FOA, posts, (result,)))
+
+
+def test_recurring_vocabulary_without_narrative_findings(agent: Agent) -> None:
+    poll = PollSnapshot(PollText("Library hours"), (PollText("Saturday"),))
+    posts = (
+        post(1, "Library hours and Saturday book club"),
+        post(2, " "),
+        PostSnapshot((MessageSnapshot(3, NOW, "Book club", poll=poll),)),
+    )
+    result = BatchResult.model_validate_json(batch((1, []), (3, [])))
+    words = ["Library hours", "Saturday", "book club"]
+    client = Script(
+        ToolCall("check", "check_terms", json.dumps({"terms": words})),
+        assessment(
+            classification_status="unrelated",
+            terms=[term(word) for word in words],
+            shortfall_reason=None,
+        ),
+    )
+    saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
+
+    prompt = client.requests[0].input
+    assert isinstance(prompt, str)
+    data = json.loads(prompt)
+    assert data["findings"] == []
+    assert data["vocabulary_samples"] == [
+        "Library hours and Saturday book club",
+        "Book club\nLibrary hours\nSaturday",
+    ]
+    assert saved.primary_category == "unrelated_neutral"
+    assert saved.supporting_post_ids == ()
+    assert [t.term for t in saved.terms] == words
+    assert all(t.post_ids == (1, 3) for t in saved.terms)
+
+
+def test_vocabulary_excerpts_are_bounded_but_term_counts_use_all_posts(
+    agent: Agent,
+) -> None:
+    posts = tuple(post(i, f"{i:03d} " + "x" * 200 + " local") for i in range(1, 100))
+    result = BatchResult.model_validate_json(batch(*[(i, []) for i in range(1, 100)]))
+    client = Script(
+        assessment(
+            terms=[term("local")],
+            shortfall_reason="Only one recurring word.",
+        )
+    )
+    saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
+
+    prompt = client.requests[0].input
+    assert isinstance(prompt, str)
+    excerpts = json.loads(prompt)["vocabulary_samples"]
+    assert [int(text[:3]) for text in excerpts] == list(range(1, 100, 2))
+    assert all(len(text) == 200 and "local" not in text for text in excerpts)
+    assert saved.terms[0].count == 99
 
 
 def test_partial_sample_cannot_produce_profile(agent: Agent) -> None:

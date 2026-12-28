@@ -31,6 +31,7 @@ def test_offline_settings_accept_example_env_file() -> None:
     Path(".env").write_bytes(example.read_bytes())
     settings = Settings()
     assert settings.telegram_request_limit == 60
+    assert settings.llm_model == Settings.model_fields["llm_model"].default
     with pytest.raises(ValueError):
         settings.telegram_credentials()
 
@@ -117,7 +118,7 @@ def test_invalid_level_reports_field_without_input(
 def test_model_defaults_do_not_require_live_access() -> None:
     settings = Settings()
     assert settings.llm_api == "responses"
-    assert settings.llm_model == "gpt-6-luna"
+    assert settings.llm_model == "gpt-6.2-sol"
     assert settings.llm_request_limit == 40
     assert settings.llm_tool_round_limit == 6
     assert settings.llm_timeout_seconds == 60
@@ -194,3 +195,14 @@ def test_classification_batch_size(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NETIRA_CLASSIFICATION_BATCH_SIZE", "0")
     with pytest.raises(ValidationError, match="classification_batch_size"):
         Settings()
+
+
+def test_tool_capabilities_are_specific_to_the_endpoint_and_model() -> None:
+    Settings(llm_api="chat_completions", llm_model="gpt-6-luna").check_tool_support()
+    Settings.model_validate(
+        {
+            "llm_api": "chat_completions",
+            "llm_model": "gpt-6.2-sol",
+            "llm_base_url": "https://custom.example/v1",
+        }
+    ).check_tool_support()

@@ -12,11 +12,14 @@ from netira.metrics import post_has_text
 from netira.taxonomy import Taxonomy
 
 from .classification import BatchResult, PostClassification
-from .evidence import Language, Nonblank
+from .evidence import Language, Nonblank, sources
 from .prompts import load_prompt
 from .terms import CheckTerms, TermIndex, TermMatch, normalized
 
 type Status = Literal["classified", "unrelated", "insufficient_evidence"]
+
+_MAX_EXCERPTS = 50
+_EXCERPT_LENGTH = 200
 
 
 class Summary(BaseModel, extra="forbid"):
@@ -88,6 +91,18 @@ def textless_profile(
         serious_findings=(),
         needs_review=True,
     )
+
+
+def _vocabulary_samples(posts: tuple[PostSnapshot, ...]) -> list[str]:
+    if len(posts) > _MAX_EXCERPTS:
+        last = len(posts) - 1
+        posts = tuple(
+            posts[i * last // (_MAX_EXCERPTS - 1)] for i in range(_MAX_EXCERPTS)
+        )
+    return [
+        "\n".join(field.text for field in sources(post))[:_EXCERPT_LENGTH]
+        for post in posts
+    ]
 
 
 def _aggregate(
@@ -193,6 +208,7 @@ async def profile(
                 "findings": [p.model_dump() for p in findings.values()],
                 "narratives": {key: value.model_dump() for key, value in stats.items()},
                 "eligible": list(eligible),
+                "vocabulary_samples": _vocabulary_samples(sample),
             },
             ensure_ascii=False,
         ),

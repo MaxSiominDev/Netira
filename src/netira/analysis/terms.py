@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from netira.domain import PostSnapshot
 
-from .evidence import Nonblank, sources
+from .evidence import Nonblank, Source, caption_spans, sources
 
 
 class CheckTerms(BaseModel, extra="forbid"):
@@ -59,9 +59,17 @@ def _contains(text: str, term: str, left: bool, right: bool) -> bool:
 
 
 class TermIndex:
-    def __init__(self, posts: tuple[PostSnapshot, ...]):
+    def __init__(
+        self, posts: tuple[PostSnapshot, ...], *, include_identifiers: bool = False
+    ):
         self._fields = {
-            post.first_message_id: tuple(normalized(s.text) for s in sources(post))
+            post.first_message_id: tuple(
+                (s, normalized(s.text[start:end]))
+                for s in sources(post)
+                for start, end in (
+                    ((0, len(s.text)),) if include_identifiers else caption_spans(s)
+                )
+            )
             for post in posts
         }
         if (
@@ -71,20 +79,28 @@ class TermIndex:
         ):
             raise ValueError("Expected distinct text-bearing posts")
 
-    def match(self, term: str) -> TermMatch:
+    def matching_sources(self, term: str) -> dict[int, Source]:
         key = normalized(term)
         if not key:
             raise ValueError("Empty term")
         left = not _continuous(key[0])
         right = not _continuous(key[-1])
-        ids = tuple(
-            post_id
-            for post_id, fields in self._fields.items()
-            if any(_contains(field, key, left, right) for field in fields)
-        )
+        matches = {}
+        for post_id, fields in self._fields.items():
+            for source, text in fields:
+                if _contains(text, key, left, right):
+                    matches[post_id] = source
+                    break
+        return matches
+
+    def match(self, term: str) -> TermMatch:
+        key = normalized(term)
+        ids = tuple(self.matching_sources(term))
         return TermMatch(
             term=term,
-            method="whole_term" if left and right else "literal",
+            method="literal"
+            if _continuous(key[0]) or _continuous(key[-1])
+            else "whole_term",
             post_ids=ids,
             count=len(ids),
             share=len(ids) / len(self._fields),

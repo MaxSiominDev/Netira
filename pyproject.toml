@@ -11,9 +11,14 @@ dependencies = [
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.16,<3",
     "pyyaml>=6,<7",
+    "rich>=15.0.0",
     "sqlalchemy>=2.0,<3",
     "telethon>=1.45,<2",
+    "typer>=0.29.5",
 ]
+
+[project.scripts]
+netira = "netira.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.14,<0.15"]
@@ -22,6 +27,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "mypy>=2.5",
+    "playwright>=1.66.1",
     "pytest>=9.2",
     "pytest-cov>=7.1",
     "ruff>=0.17.8",
@@ -48,4 +54,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers --strict-config --cov=netira --cov-report=term-missing"
+addopts = "--strict-markers --strict-config --cov=netira --cov-report=term-missing -m 'not browser'"
+markers = ["browser: open a generated report in Chromium"]

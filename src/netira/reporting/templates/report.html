@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-$digest'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Investigation report | Netira</title>
+<style>$css</style>
+</head>
+<body>
+<header class="headbar">
+ <div class="row brandwrap"><a href="#overview" class="brand"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" d="M2 32V9l7-5v23zm9-28h6l17 23v5h-6L11 9zm16 12V8l7-5v22z"/><path fill="currentColor" opacity=".52" d="M11 12l7 10v5l-7 5z"/></svg>Netira</a><i class="sep"></i><span class="small">Investigation report</span></div>
+ <div class="row controls">
+  <button id="scheme" class="mini" aria-label="Switch to dark mode" title="Switch to dark mode" data-icon="moon"></button>
+  <i class="sep"></i>
+  <button id="print" class="btn"><span data-icon="print"></span>Print</button>
+ </div>
+</header>
+<nav class="rail" aria-label="Report sections">
+ <div class="navlinks"></div>
+ <div class="railnote"><button class="row" data-open="guide"><span data-icon="info"></span>Reading guide</button>This file includes the full text of the sampled posts.</div>
+</nav>
+<main><div class="content">
+ <section id="overview" class="intro">
+  <div class="row between"><div class="row titleline"><h1 dir="ltr"></h1><span class="tag" id="status"></span></div><div class="row date"><span data-icon="calendar"></span><span id="dates" dir="ltr"></span></div></div>
+  <div class="sub" id="source"></div>
+  <div class="sub" id="coverage"></div>
+  <div id="issues"></div>
+  <p class="lead"></p>
+  <div class="facts"></div>
+ </section>
+ <div class="leadgrid">
+  <section class="network panel" id="network">
+   <div class="paneltop"><h2>Channel network</h2><div class="row">
+    <div class="switch" role="group" aria-label="Network view"><button data-view="graph" aria-pressed="true"><span data-icon="network"></span>Graph</button><button data-view="list" aria-pressed="false"><span data-icon="list"></span>Table</button></div>
+    <button class="mini" id="expand" title="Expand network" aria-label="Expand network" data-icon="expand"></button>
+   </div></div>
+   <div class="chart" id="chart"></div>
+   <div class="links" hidden></div>
+   <div class="legend"><span><i></i>Forward</span><span><i class="mention"></i>Mention</span><span><i class="link"></i>Link</span><button class="textlink" data-open="guide">How to read</button></div>
+  </section>
+  <section class="panel reviewbox" id="review">
+   <div class="paneltop"><div class="row"><h2>Review queue</h2><span class="count"></span></div><button class="textlink" id="allReview">View all</button></div>
+   <div class="reviewlist"></div>
+  </section>
+ </div>
+ <div class="stack">
+  <section id="narratives" class="panel">
+   <div class="paneltop"><div><h2>Narrative matrix</h2><div class="sub">Share of analyzed posts per channel</div></div>
+    <div class="switch" role="group" aria-label="Stance filter"><button aria-pressed="true" data-mode="presence">Presence</button><button data-mode="endorsement" aria-pressed="false">Endorsement</button></div>
+   </div>
+   <div class="tablewrap"><table class="heatmap" aria-label="Narrative matrix"></table></div>
+  </section>
+  <section id="findings" class="panel">
+   <div class="paneltop"><h2>Cross-channel findings</h2><button class="textlink" data-open="guide">Methodology</button></div>
+   <div class="findings"></div>
+  </section>
+  <section id="channels" class="panel"><div class="paneltop"><h2>Channel profiles</h2></div><div class="tablewrap"><table class="strip" aria-label="Channel profiles"></table></div></section>
+  <section id="evidence" class="panel">
+   <div class="paneltop"><div class="row"><h2>Evidence explorer</h2><span class="small" id="found" aria-live="polite"></span></div><button id="reset" class="textlink">Clear filters</button></div>
+   <div class="filters">
+    <label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="Search by text or ID" aria-label="Search by text or ID"></label>
+    <select id="who" aria-label="Filter channel"></select><select id="topic" aria-label="Filter narrative"></select><select id="stance" aria-label="Filter stance"></select>
+    <button class="chip" aria-pressed="false" id="flagged"><span data-icon="flag"></span>Needs review</button>
+   </div><div id="results"></div>
+  </section>
+ </div>
+ <footer class="row between"><p>Only the text in this sample was analyzed. Forwarding alone does not establish endorsement or coordination.</p><a class="textlink" href="#overview">Back to top ↑</a></footer>
+</div></main>
+<dialog id="large" aria-label="Expanded channel network"><div class="dialoghead row between"><h2>Channel network</h2><button class="mini" data-close aria-label="Close network" data-icon="x"></button></div><div class="chart"></div><div class="legend"></div></dialog>
+<dialog id="detail" aria-labelledby="detailtitle">
+ <div class="dialoghead row between"><div class="row"><button id="back" class="mini" aria-label="Back" data-icon="back"></button><h2 id="detailtitle"></h2></div><button class="mini" data-close aria-label="Close details" data-icon="x"></button></div>
+ <div id="detailbody"></div>
+</dialog>
+<script id="data" type="application/json">$payload</script>
+<script>$js</script>
+</body>
+</html>

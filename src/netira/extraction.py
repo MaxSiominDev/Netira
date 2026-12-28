@@ -46,7 +46,7 @@ _SERVICE_ROUTES = {
 }
 
 
-def _entity_spans(
+def entity_spans(
     text: str, entities: tuple[MessageEntity, ...]
 ) -> Iterator[tuple[int, int, MessageEntity]]:
     if not entities:
@@ -75,7 +75,7 @@ def _tokens(
     text: str, entities: tuple[MessageEntity, ...]
 ) -> Iterator[tuple[int, int, str]]:
     cursor = 0
-    for start, end, entity in _entity_spans(text, entities):
+    for start, end, entity in entity_spans(text, entities):
         for match in _TOKEN.finditer(text, cursor, start):
             yield match.start(), match.end(), match.group().rstrip(".,!?:;)]}")
         if entity.kind == "text_url" and entity.url and not entity.url.startswith("@"):

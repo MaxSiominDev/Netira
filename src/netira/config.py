@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -5,6 +6,10 @@ from pydantic import Field, HttpUrl, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+
+class ConfigurationError(ValueError):
+    """A configuration problem with a message safe to display in the CLI"""
 
 
 class Settings(BaseSettings):
@@ -18,12 +23,13 @@ class Settings(BaseSettings):
 
     log_level: LogLevel = "INFO"
     data_dir: Path = Path("data")
+    report_language: str = "en"
     telegram_api_id: PositiveInt | None = Field(default=None, repr=False)
     telegram_api_hash: SecretStr | None = Field(default=None, repr=False, exclude=True)
     telegram_request_limit: PositiveInt = 60
 
     llm_api: Literal["responses", "chat_completions"] = "responses"
-    llm_model: str = "gpt-6-luna"
+    llm_model: str = "gpt-6.2-sol"
     llm_base_url: HttpUrl | None = None
     openai_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     llm_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
@@ -32,6 +38,14 @@ class Settings(BaseSettings):
     llm_timeout_seconds: PositiveInt = 60
     llm_max_output_tokens: PositiveInt = 32768
     classification_batch_size: PositiveInt = 50
+
+    @field_validator("report_language")
+    @classmethod
+    def normalize_language(cls, value: str) -> str:
+        # Also used as a filename component for translated reports
+        if not re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}", value):
+            raise ValueError("Expected a language code such as en, he or pt-BR")
+        return value.lower()
 
     @field_validator("llm_model")
     @classmethod
@@ -58,19 +72,30 @@ class Settings(BaseSettings):
             str(self.llm_base_url) if self.llm_base_url else "https://api.openai.com/v1"
         )
 
+    def check_tool_support(self) -> None:
+        if (
+            self.llm_api == "chat_completions"
+            and self.llm_model == "gpt-6.2-sol"
+            and self.llm_endpoint.rstrip("/") == "https://api.openai.com/v1"
+        ):
+            raise ConfigurationError(
+                "OpenAI gpt-6.2-sol requires NETIRA_LLM_API=responses for tool calls. "
+                "For Chat Completions use NETIRA_LLM_MODEL=gpt-6-luna."
+            )
+
     def llm_credentials(self) -> tuple[str, str]:
         if self.llm_base_url is None:
             key = self.openai_api_key
             setting = "NETIRA_OPENAI_API_KEY"
         else:
             if "llm_model" not in self.model_fields_set:
-                raise ValueError("Set NETIRA_LLM_MODEL for a custom endpoint")
+                raise ConfigurationError("Set NETIRA_LLM_MODEL for a custom endpoint")
             key = self.llm_api_key
             setting = "NETIRA_LLM_API_KEY"
 
         secret = key.get_secret_value().strip() if key else ""
         if not secret:
-            raise ValueError(f"Set {setting} for model access")
+            raise ConfigurationError(f"Set {setting} for model access")
         return self.llm_endpoint, secret
 
     @field_validator("telegram_api_id", "llm_base_url", mode="before")
@@ -85,7 +110,7 @@ class Settings(BaseSettings):
             or not api_hash
             or not api_hash.get_secret_value().strip()
         ):
-            raise ValueError(
+            raise ConfigurationError(
                 "Set NETIRA_TELEGRAM_API_ID and NETIRA_TELEGRAM_API_HASH for live access"
             )
         return self.telegram_api_id, api_hash.get_secret_value().strip()
