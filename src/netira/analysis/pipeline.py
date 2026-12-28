@@ -9,7 +9,7 @@ from netira.ai.agent import Agent
 from netira.ai.client import LLMClient
 from netira.ai.errors import ModelError
 from netira.ai.executor import LLMRequestExecutor
-from netira.config import Settings
+from netira.config import ConfigurationError, Settings
 from netira.domain import (
     ChannelSnapshot,
     Run,
@@ -27,7 +27,7 @@ from netira.telegram.collector import TelegramCollector
 from netira.telegram.errors import AuthenticationError, CollectionError, FloodWait
 
 from .classification import BatchResult, classify
-from .config import AnalysisConfig
+from .config import AnalysisConfig, DemoMode
 from .profile import profile, textless_profile
 from .selection import Selection, resolutions, select
 
@@ -74,6 +74,7 @@ class AnalysisPipeline:
         *,
         taxonomy: Taxonomy | None = None,
         client_factory: ClientFactory = open_client,
+        selection_client_factory: ClientFactory | None = None,
         reporting: bool = False,
         progress: Callable[[Run, str], None] | None = None,
     ):
@@ -85,6 +86,7 @@ class AnalysisPipeline:
         self._settings = settings.model_copy()
         self._taxonomy = taxonomy
         self._client = client_factory
+        self._selection_client = selection_client_factory or client_factory
         self._executor = LLMRequestExecutor(
             store, timeout_seconds=settings.llm_timeout_seconds
         )
@@ -92,10 +94,12 @@ class AnalysisPipeline:
             self._executor, tool_round_limit=settings.llm_tool_round_limit
         )
 
-    async def run(self, seed: str, *, post_limit: int = 50) -> Run:
+    async def run(
+        self, seed: str, *, post_limit: int = 50, demo_mode: DemoMode | None = None
+    ) -> Run:
         self._settings.check_tool_support()
         config = AnalysisConfig.capture(
-            self._settings, self._taxonomy or load_taxonomy()
+            self._settings, self._taxonomy or load_taxonomy(), demo_mode=demo_mode
         )
         run = self._store.create_run(
             seed,
@@ -110,6 +114,8 @@ class AnalysisPipeline:
         config = self._analysis.load_config(run_id)
         if config is None:
             raise ValueError("Collection-only run. Start a new run for analysis.")
+        if config.demo_mode is not None:
+            raise ConfigurationError("Demo runs cannot be resumed")
         if self._reporting:
             saved = self._store.get_run(run_id)
             if saved.status == RunStatus.COMPLETED:
@@ -212,7 +218,7 @@ class AnalysisPipeline:
 
         self._executor.require_budget(run_id)
         try:
-            async with self._client(self._settings) as client:
+            async with self._selection_client(self._settings) as client:
                 result = await select(
                     self._agent,
                     client,

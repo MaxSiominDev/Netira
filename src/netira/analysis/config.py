@@ -7,6 +7,8 @@ from netira.taxonomy import Taxonomy
 
 from .prompts import prompt_hashes
 
+type DemoMode = Literal["demo_offline", "demo_live_llm"]
+
 
 class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
     taxonomy: Taxonomy
@@ -18,11 +20,19 @@ class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
     rules_version: int
     tool_round_limit: PositiveInt
     max_output_tokens: PositiveInt
+    demo_mode: DemoMode | None = None
 
     @classmethod
-    def capture(cls, settings: Settings, taxonomy: Taxonomy) -> Self:
+    def capture(
+        cls,
+        settings: Settings,
+        taxonomy: Taxonomy,
+        *,
+        demo_mode: DemoMode | None = None,
+    ) -> Self:
         return cls(
             taxonomy=taxonomy,
+            demo_mode=demo_mode,
             batch_size=settings.classification_batch_size,
             model=settings.llm_model,
             api=settings.llm_api,

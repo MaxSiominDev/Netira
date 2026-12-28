@@ -86,7 +86,6 @@ def test_installed_invalid_arguments() -> None:
         ["--seed", "@seed", "--posts", str(2**63)],
         ["--seed", "@seed", "--language", "../../out"],
         ["--seed", "@seed", "--taxonomy", "missing.yaml"],
-        ["--demo"],
     ],
 )
 def test_bad_flags_are_rejected_before_io(args: list[str]) -> None:

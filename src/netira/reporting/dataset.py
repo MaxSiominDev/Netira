@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import TypeAdapter
 
 from netira.analysis.classification import Finding
+from netira.analysis.config import DemoMode
 from netira.analysis.profile import ChannelProfile, RecurringTerm
 from netira.analysis.selection import Resolution, Selection, resolutions
 from netira.analysis.terms import TermIndex, normalized
@@ -314,6 +315,19 @@ def _network(
     return discovery, edges
 
 
+def _label_demo(data: Record, mode: DemoMode) -> None:
+    offline = mode == "demo_offline"
+    data["run"]["mode"] = mode
+    data["run"]["demo"] = {
+        "mode": "Offline demo" if offline else "Live model demo",
+        "source": "Saved Telegram sample",
+        "selection": "Fixed channel selection",
+        "analysis": "Scripted analysis" if offline else "Live analysis",
+    }
+    for item in data["evidence"].values():
+        item["url"] = None
+
+
 def build_dataset(store: RunStore, run_id: UUID) -> Record:
     run = store.get_run(run_id)
     config = store.analysis.load_config(run_id)
@@ -372,4 +386,6 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
         },
         mode="json",
     )
+    if config.demo_mode is not None:
+        _label_demo(data, config.demo_mode)
     return data

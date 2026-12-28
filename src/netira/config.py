@@ -12,7 +12,7 @@ class ConfigurationError(ValueError):
     """A configuration problem with a message safe to display in the CLI"""
 
 
-class Settings(BaseSettings):
+class OutputSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="NETIRA_",
         env_file=".env",
@@ -24,6 +24,24 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     data_dir: Path = Path("data")
     report_language: str = "en"
+
+    @field_validator("report_language")
+    @classmethod
+    def normalize_language(cls, value: str) -> str:
+        # Also used as a filename component for translated reports
+        if not re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}", value):
+            raise ValueError("Expected a language code such as en, he or pt-BR")
+        return value.lower()
+
+    @field_validator("data_dir", mode="before")
+    @classmethod
+    def reject_blank_data_dir(cls, value: object) -> object:
+        if isinstance(value, (str, Path)) and not str(value).strip():
+            raise ValueError("Data directory must not be blank")
+        return value
+
+
+class Settings(OutputSettings):
     telegram_api_id: PositiveInt | None = Field(default=None, repr=False)
     telegram_api_hash: SecretStr | None = Field(default=None, repr=False, exclude=True)
     telegram_request_limit: PositiveInt = 60
@@ -38,14 +56,6 @@ class Settings(BaseSettings):
     llm_timeout_seconds: PositiveInt = 60
     llm_max_output_tokens: PositiveInt = 32768
     classification_batch_size: PositiveInt = 50
-
-    @field_validator("report_language")
-    @classmethod
-    def normalize_language(cls, value: str) -> str:
-        # Also used as a filename component for translated reports
-        if not re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}", value):
-            raise ValueError("Expected a language code such as en, he or pt-BR")
-        return value.lower()
 
     @field_validator("llm_model")
     @classmethod
@@ -114,10 +124,3 @@ class Settings(BaseSettings):
                 "Set NETIRA_TELEGRAM_API_ID and NETIRA_TELEGRAM_API_HASH for live access"
             )
         return self.telegram_api_id, api_hash.get_secret_value().strip()
-
-    @field_validator("data_dir", mode="before")
-    @classmethod
-    def reject_blank_data_dir(cls, value: object) -> object:
-        if isinstance(value, (str, Path)) and not str(value).strip():
-            raise ValueError("Data directory must not be blank")
-        return value

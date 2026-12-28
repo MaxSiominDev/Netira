@@ -109,7 +109,7 @@ h3{font-size:16px;letter-spacing:-.016em}
 .review{width:100%;display:flex;flex-direction:column;justify-content:center;padding:15px 20px;gap:8px;min-width:0}
 .review+.review{border-top:1px solid var(--line)}
 .reviewtop{gap:9px;width:100%;color:var(--ink);font-weight:600}
-.reviewtop .ref{margin-inline-start:auto}
+.reviewtop .ref{margin-inline-start:auto;white-space:nowrap;flex-shrink:0}
 .ref{color:var(--muted);font:500 12px var(--mono)}
 .reviewtop .icon{width:15px;color:var(--muted)}
 .face{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:27px;height:27px;border-radius:50%;color:white;background:var(--face)}
