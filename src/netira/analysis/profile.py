@@ -14,7 +14,7 @@ from netira.taxonomy import Taxonomy
 from .classification import BatchResult, PostClassification
 from .evidence import Language, Nonblank, sources
 from .prompts import load_prompt
-from .terms import CheckTerms, TermIndex, TermMatch, normalized
+from .terms import CheckTerms, TermIndex, TermMatch, informative_term, normalized
 
 type Status = Literal["classified", "unrelated", "insufficient_evidence"]
 
@@ -135,6 +135,24 @@ def _aggregate(
     return stats
 
 
+def _vocabulary(
+    assessment: Assessment, terms: TermIndex
+) -> tuple[tuple[RecurringTerm, ...], str | None]:
+    vocabulary = tuple(
+        RecurringTerm(
+            **terms.match(t.term).model_dump(),
+            language=t.language,
+            translation=t.translation,
+        )
+        for t in assessment.terms
+        if informative_term(t.term, t.language)
+    )
+    shortfall = assessment.shortfall_reason
+    if len(vocabulary) < 3 and len(vocabulary) < len(assessment.terms):
+        shortfall = "Fewer than three proposed expressions remained after filtering."
+    return vocabulary, shortfall
+
+
 async def profile(
     agent: Agent,
     client: LLMClient,
@@ -177,9 +195,10 @@ async def profile(
                 or not ids.issubset(eligible[primary])
             ):
                 return False
-        elif primary is not None or (
-            assessment.classification_status == "unrelated" and has_support
-        ):
+        elif primary not in (
+            None,
+            _fallback(taxonomy, assessment.classification_status),
+        ) or (assessment.classification_status == "unrelated" and has_support):
             return False
         proposed = assessment.terms
         return (
@@ -223,22 +242,28 @@ async def profile(
         if matches:
             serious.append(PostClassification(post_id=post.post_id, findings=matches))
     status = assessment.classification_status
+    summary = assessment.summary
+    if not findings:
+        status = "unrelated"
+        summary = Summary(
+            first="The analysis found no evidence of the selected narratives.",
+            second="This assessment covers only the text in the sample.",
+        )
+
+    vocabulary, shortfall = _vocabulary(assessment, terms)
     return ChannelProfile(
         posts_analyzed=len(sample),
         posts_without_text=len(posts) - len(sample),
         classification_status=status,
-        primary_category=assessment.primary_category or _fallback(taxonomy, status),
-        supporting_post_ids=assessment.supporting_post_ids,
-        summary=assessment.summary,
-        terms=tuple(
-            RecurringTerm(
-                **terms.match(t.term).model_dump(),
-                language=t.language,
-                translation=t.translation,
-            )
-            for t in assessment.terms
+        primary_category=(
+            assessment.primary_category
+            if status == "classified"
+            else _fallback(taxonomy, status)
         ),
-        shortfall_reason=assessment.shortfall_reason,
+        supporting_post_ids=assessment.supporting_post_ids,
+        summary=summary,
+        terms=vocabulary,
+        shortfall_reason=shortfall,
         narratives=stats,
         serious_findings=tuple(serious),
         needs_review=bool(serious) or status == "insufficient_evidence",

@@ -40,7 +40,7 @@ extend-select = ["I", "UP", "B"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["src", "tests", "evaluation"]
 
 [[tool.mypy.overrides]]
 module = [
@@ -54,5 +54,6 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers --strict-config --cov=netira --cov-report=term-missing -m 'not browser'"
+pythonpath = ["."]
+addopts = "--strict-markers --strict-config --cov=netira --cov=evaluation --cov-report=term-missing -m 'not browser'"
 markers = ["browser: open a generated report in Chromium"]

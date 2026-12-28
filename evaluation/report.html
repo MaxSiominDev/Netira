@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Netira | Model evaluation</title>
+<style>
+:root { color: #102f41; background: white; font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums }
+body { margin: 0 auto; max-width: 70rem; padding: 2rem 5vw 6rem; overflow-wrap: anywhere }
+header, form, .heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem }
+header { border-bottom: 3px solid; justify-content: space-between }
+header strong { font-size: 1.4rem; letter-spacing: -.05em }
+h1 { font-size: clamp(1.7rem, 5vw, 2.7rem); letter-spacing: -.045em; margin: .5em 0 }
+h2 { font-size: 1.4rem; margin: 1.75rem 0 .5rem }
+h3 { font-size: 1rem; margin: 0 }
+p { max-width: 76ch; margin: .65rem 0 }
+small, .muted, output { color: #496575 }
+a { color: #145ca5 }
+table { border-collapse: collapse; width: 100%; font-size: .91rem; table-layout: fixed }
+th, td { padding: .45rem .6rem; text-align: right; border-bottom: 1px solid #d5e0e6; vertical-align: top }
+th:first-child, td:first-child { text-align: left }
+thead { background: #eaf3f8 }
+tbody tr:hover, summary:hover { background: #f3f8fb }
+summary { cursor: pointer; padding: .75rem 0; font-weight: 600 }
+details { border-bottom: 1px solid #c6d6df }
+details[open] { padding-bottom: 1rem }
+.split { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap: 1.5rem }
+.split>* { min-width: 0 }
+code { font: .9rem ui-monospace, monospace }
+.case summary { font-weight: 400 }
+.case summary>* { margin-right: .9rem }
+.case[open] { border-left: 3px solid #145ca5; padding-left: 1rem }
+.source, blockquote { white-space: pre-wrap; margin: .6rem 0; background: #f0f5f8; padding: .8rem 1rem }
+blockquote { border-left: 3px solid #80a1b5; background: none; padding: .1rem .75rem }
+mark { background: #ffe4a6; color: inherit }
+form { padding: 1rem 0; align-items: end }
+input,select { color: inherit; background: white; border: 1px solid #8099a7; border-radius: .25rem; padding: .42rem; font: inherit; width: 100%; display: block; box-sizing: border-box }
+label { font-size: .88rem; font-weight: 550; min-width: 7rem; max-width: 100% }
+label:first-child { flex: 1; min-width: min(100%,15rem) }
+output { padding: .4rem 0 }
+.match { color: #157659 }
+.mismatch,.missing { color: #ad3046 }
+.evidence { color: #925300 }
+.unlabeled { color: #496575 }
+#map { display: grid; grid-template-columns: repeat(50,1fr); gap: 2px; margin: 1rem 0 }
+#map a { background: currentColor; height: .85rem; border-radius: 1px }
+#map .missing { background: none; border: 1px solid; box-sizing: border-box }
+:focus-visible { outline: 3px solid #145ca5; outline-offset: 3px }
+@media(max-width: 700px) {
+  #map { grid-template-columns: repeat(25,1fr) }
+  th,td { padding: .35rem .15rem; font-size: .82rem }
+  .case summary>* { margin-right: .4rem }
+}
+</style>
+<body>
+<header><strong>Netira</strong><span>Model evaluation</span></header>
+<main><!-- content --></main>
+<script>
+const form = document.querySelector("form");
+const cases = [...document.querySelectorAll(".case")];
+function filter() {
+  const values = new FormData(form);
+  const query = values.get("query").trim().toLowerCase();
+  const status = values.get("status");
+  const language = values.get("language");
+  let shown = 0;
+  cases.forEach(row => {
+    row.hidden = (language && language !== row.dataset.language)
+      || (status && !row.dataset.filters.split(" ").includes(status))
+      || !row.textContent.toLowerCase().includes(query);
+    if (!row.hidden) shown++;
+  });
+  form.querySelector("output").value = shown + " / " + cases.length;
+}
+form.addEventListener("input", filter);
+filter();
+document.querySelectorAll('a[href^="#post-"]').forEach(link => {
+  link.addEventListener("click", () => {
+    const row = document.getElementById(link.hash.slice(1));
+    if (row.hidden) {
+      form.reset();
+      filter();
+    }
+    row.open = true;
+    row.querySelector("summary").focus();
+  });
+});
+</script>
+</body>
+</html>

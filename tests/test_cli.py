@@ -111,13 +111,16 @@ def test_invalid_config_and_credentials_never_echo_secrets() -> None:
     assert not Path("data").exists()
 
 
+@pytest.mark.parametrize("model", ["gpt-6.1-terra", "gpt-6.2-sol"])
 def test_incompatible_openai_tool_model_stops_before_collection(
     monkeypatch: pytest.MonkeyPatch,
+    model: str,
 ) -> None:
+    monkeypatch.setenv("NETIRA_LLM_MODEL", model)
     monkeypatch.setenv("NETIRA_LLM_API", "chat_completions")
     result = runner.invoke(cli.app, ["--seed", "@seed"])
     assert result.exit_code == 2
-    assert "gpt-6.2-sol" in result.stderr
+    assert model in result.stderr
     assert "NETIRA_LLM_API=responses" in result.stderr
     assert not Path("data").exists()
 
