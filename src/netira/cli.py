@@ -20,6 +20,14 @@ from telethon.errors import RPCError
 from netira.ai.adapters import open_client
 from netira.analysis.pipeline import AnalysisPipeline
 from netira.config import ConfigurationError, Settings
+from netira.demo import (
+    DemoReader,
+    DemoReplayError,
+    Replay,
+    Scenario,
+    demo_settings,
+    hebrew_translations,
+)
 from netira.domain import Attempt, ChannelSnapshot, Run, RunStatus, StepStatus
 from netira.domain.candidate import is_handle
 from netira.logging import configure_logging
@@ -89,9 +97,10 @@ def _diagnostics(settings: Settings, verbose: bool, quiet: bool) -> Iterator[Non
 
 
 class _Terminal:
-    def __init__(self, quiet: bool, language: str):
+    def __init__(self, quiet: bool, language: str, *, demo: bool = False):
         self.quiet = quiet
         self.language = language
+        self.demo = demo
         self.start = monotonic()
         self.run_id: UUID | None = None
         self.stderr = Console(
@@ -106,15 +115,19 @@ class _Terminal:
             self.stderr.print(f"Run {run.id}", style="bold")
         self.run_id = run.id
         if not self.quiet:
+            usage = (
+                f"Model turns {run.llm_requests_used}/{run.llm_request_limit}"
+                if self.demo
+                else f"Telegram {run.telegram_requests_used}/{run.telegram_request_limit}  "
+                f"LLM {run.llm_requests_used}/{run.llm_request_limit}"
+            )
             self.stderr.print(
-                f"{monotonic() - self.start:.1f}s  {stage}  "
-                f"Telegram {run.telegram_requests_used}/{run.telegram_request_limit}  "
-                f"LLM {run.llm_requests_used}/{run.llm_request_limit}",
+                f"{monotonic() - self.start:.1f}s  {stage}  {usage}",
                 style="cyan",
             )
 
     def resume_hint(self) -> None:
-        if self.run_id is not None:
+        if self.run_id is not None and not self.demo:
             language = "" if self.language == "en" else f" --language {self.language}"
             typer.echo(f"Resume with netira --resume {self.run_id}{language}", err=True)
 
@@ -133,7 +146,11 @@ class _Terminal:
         if run.status != RunStatus.COMPLETED:
             typer.echo(f"Investigation {run.status}. Coverage is incomplete.", err=True)
         partial = bool(result.errors) or run.status != RunStatus.COMPLETED
-        if result.translation_budget_blocked and not result.write_failed:
+        if partial and self.demo:
+            if run.llm_requests_used >= run.llm_request_limit:
+                typer.echo("The model turn limit is exhausted.", err=True)
+            typer.echo("Each demo starts a new run.", err=True)
+        elif result.translation_budget_blocked and not result.write_failed:
             if (
                 run.status != RunStatus.COMPLETED
                 and run.llm_requests_used < run.llm_request_limit
@@ -253,7 +270,60 @@ async def _investigate(
     return terminal.finish(store.get_run(run.id), result)
 
 
-@app.command(epilog="Try netira --seed @example --posts 100 or netira --resume RUN_ID.")
+async def _demo(
+    store: RunStore,
+    settings: Settings,
+    terminal: _Terminal,
+    scenario: Scenario,
+    live_llm: bool,
+) -> int:
+    if not terminal.quiet:
+        analysis = (
+            f"Live model {settings.llm_model} (provider charges may apply)"
+            if live_llm
+            else "Offline scripted analysis"
+        )
+        terminal.stderr.print(
+            f"Demo | Saved Telegram sample | Fixed channel selection | {analysis}",
+            style="bold",
+        )
+    replay = Replay(scenario)
+    client = open_client if live_llm else replay.analyze
+    pipeline = AnalysisPipeline(
+        store,
+        TelegramCollector(store, DemoReader(scenario)),
+        settings,
+        taxonomy=scenario.taxonomy,
+        selection_client_factory=replay.select,
+        client_factory=client,
+        reporting=True,
+        progress=terminal.progress,
+    )
+    seed = scenario.channels[0].snapshot
+    limit = max(len(ch.snapshot.posts) for ch in scenario.channels)
+    run = await pipeline.run(
+        f"@{seed.username}",
+        post_limit=limit,
+        demo_mode="demo_live_llm" if live_llm else "demo_offline",
+    )
+    terminal.progress(run, "Preparing reports")
+    translations = None
+    if not live_llm and settings.report_language == "he":
+        translations = hebrew_translations()
+    result = await export_run(
+        store,
+        run.id,
+        settings,
+        settings.report_language,
+        client_factory=client,
+        offline_translations=translations,
+    )
+    return terminal.finish(store.get_run(run.id), result)
+
+
+@app.command(
+    epilog="Try netira --seed @example --posts 100, netira --resume RUN_ID or netira --demo."
+)
 def investigate(
     seed: Annotated[
         str | None, typer.Option(help="Public Telegram channel, e.g. @example.")
@@ -261,6 +331,19 @@ def investigate(
     resume: Annotated[
         UUID | None, typer.Option(help="Resume a saved investigation.")
     ] = None,
+    demo: Annotated[
+        bool,
+        typer.Option(
+            "--demo", help="Replay the bundled sample offline in English or Hebrew."
+        ),
+    ] = False,
+    live_llm: Annotated[
+        bool,
+        typer.Option(
+            "--live-llm",
+            help="Send the fixed demo sample to the configured model. Charges may apply.",
+        ),
+    ] = False,
     posts: Annotated[
         int | None,
         typer.Option(metavar="COUNT", help="Posts per channel (default 50)."),
@@ -285,8 +368,14 @@ def investigate(
     if show_version:
         typer.echo(f"netira {version('netira')}")
         return
-    if (seed is None) == (resume is None):
-        raise typer.BadParameter("Choose exactly one of --seed and --resume")
+    if live_llm and not demo:
+        raise typer.BadParameter("--live-llm requires --demo")
+    if demo and any(v is not None for v in (seed, resume, posts, taxonomy)):
+        raise typer.BadParameter(
+            "--demo cannot be combined with --seed, --resume, --posts or --taxonomy"
+        )
+    if not demo and (seed is None) == (resume is None):
+        raise typer.BadParameter("Choose exactly one of --seed, --resume or --demo")
     if seed is not None and not is_handle(seed.removeprefix("@")):
         raise typer.BadParameter(
             "Expected a channel such as @example", param_hint="--seed"
@@ -301,9 +390,12 @@ def investigate(
         raise typer.BadParameter("Choose either --quiet or --verbose")
 
     try:
-        settings = (
-            Settings() if language is None else Settings(report_language=language)
-        )
+        if demo:
+            settings = demo_settings(language, live_llm=live_llm)
+        else:
+            settings = (
+                Settings() if language is None else Settings(report_language=language)
+            )
     except ValidationError as exc:
         fields = ", ".join(str(e["loc"][0]) for e in exc.errors() if e["loc"])
         raise typer.BadParameter(f"Invalid settings ({fields})") from None
@@ -322,23 +414,39 @@ def investigate(
         except ConfigurationError as exc:
             raise typer.BadParameter(str(exc)) from None
 
-    terminal = _Terminal(quiet, settings.report_language)
+    terminal = _Terminal(quiet, settings.report_language, demo=demo)
     try:
+        scenario = None
+        if demo:
+            if live_llm:
+                settings.check_tool_support()
+                settings.llm_credentials()
+            elif settings.report_language not in ("en", "he"):
+                raise typer.BadParameter(
+                    "Offline demo languages are en and he", param_hint="--language"
+                )
+            scenario = Scenario.load()
         with (
             _diagnostics(settings, verbose, quiet),
             open_store(settings.data_dir) as store,
         ):
-            code = asyncio.run(
-                _investigate(
-                    store, settings, terminal, seed, resume, posts or 50, topic
+            if scenario is not None:
+                code = asyncio.run(_demo(store, settings, terminal, scenario, live_llm))
+            else:
+                code = asyncio.run(
+                    _investigate(
+                        store, settings, terminal, seed, resume, posts or 50, topic
+                    )
                 )
-            )
     except (KeyboardInterrupt, asyncio.CancelledError):
         typer.echo("Interrupted", err=True)
         terminal.resume_hint()
         code = 130
     except NotFoundError:
         raise typer.BadParameter("Unknown run ID", param_hint="--resume") from None
+    except DemoReplayError as exc:
+        typer.echo(str(exc), err=True)
+        code = 1
     except StoreBusyError:
         typer.echo("Another process is using this database", err=True)
         code = 1

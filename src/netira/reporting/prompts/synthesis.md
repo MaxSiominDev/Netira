@@ -5,7 +5,7 @@ Each observation must cite exactly one kind of evidence. Use each supplied evide
 - shared_topic uses ONLY finding IDs for ONE category_id in at least two channels. Compare the actual claims. A category match alone does not establish a shared claim.
 - shared_endorsement uses ONLY finding IDs in ONE category with endorsement in at least two channels.
 - contrasting_stances uses ONLY finding IDs in ONE category with endorsement and rejection of the same claim in different channels.
-- repeated_forwarding uses ONLY forward IDs from at least two distinct posts in one channel pointing to the same sampled target. Report the distribution pattern using the supplied counts. Links and mentions can overlap within the forwards.
+- repeated_forwarding uses ONLY forward IDs from two distinct posts in one channel pointing to the same sampled target. Set interpretation to "Repeated forwarding." The report computes the counts and supplies the wording.
 - shared_expression uses ONLY term IDs for the same original expression in at least two distinct posts per channel across at least two channels. Literal matches may be substrings. Avoid signatures, account names and boilerplate.
 
 In forwarding and redistributions, channel_id is the forwarding channel and target_channel_id is its source. A redistribution pairs a forward with a unique matching text in the sampled source. Its delay is measured between publication times. Mention this relationship when comparing their claims. These posts show one circulating text. They do not independently corroborate a claim or establish coordination, authorship or endorsement by the forwarding channel.

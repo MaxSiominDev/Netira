@@ -172,7 +172,13 @@ class _Report:
             for p in c["posts"]
         )
         yield f"# Netira · {_plain(run['seed'])}"
-        yield f"{self.t(run['mode'].title())} · {self.t(run['status'].title())} · {self.t('Collected')} · {collected} · [dataset.json](dataset.json)"
+        demo = run.get("demo")
+        mode = demo["mode"] if demo else run["mode"].title()
+        yield f"{self.t(mode)} · {self.t(run['status'].title())} · {self.t('Collected')} · {collected} · [dataset.json](dataset.json)"
+        if demo:
+            yield " · ".join(
+                self.t(demo[k]) for k in ("source", "selection", "analysis")
+            )
         source = channels[0]
         identity = [self.t("Channel"), self.names[source["channel_id"]]]
         username = (source["username"] or "").lstrip("@")
@@ -182,7 +188,12 @@ class _Report:
         yield " · ".join(identity)
         unit = self.t("channel" if len(channels) == 1 else "channels")
         ratio = f"{analyzed}/{total}" if total else "0"
-        yield f"**{self.t('Coverage')}** · {len(channels)} {unit} · {ratio} {self.t('posts')} {self.t('Analyzed').lower()}"
+        coverage = (
+            f"{self.t('Analyzed posts')} {ratio}"
+            if demo and self.translations
+            else f"{ratio} {self.t('posts')} {self.t('Analyzed').lower()}"
+        )
+        yield f"**{self.t('Coverage')}** · {len(channels)} {unit} · {coverage}"
         yield self.published(channels)
         if self.data["issues"]:
             codes = dict.fromkeys(i["code"] for i in self.data["issues"])

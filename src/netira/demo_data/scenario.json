@@ -1,0 +1,3388 @@
+{
+  "taxonomy": {
+    "name": "FOA antisemitism",
+    "version": "1.3",
+    "analysis_mode": "endorsement",
+    "categories": [
+      {
+        "id": "classic_tropes",
+        "name": "Classic antisemitic tropes",
+        "description": "Negative stereotypes or collective blame attributed to Jews as a group. Include claims that public institutions act as agents of Jews as a group against others. Require a stated group trait, behavior or accusation. A Jewish label on a person, institution, product or project alone is insufficient, even when it evokes a familiar trope. Distinguish criticism of a policy or publication from blaming Jews collectively. Use the specific category for claims of control, dehumanization or outright hatred.",
+        "role": "narrative",
+        "flag_for_review": false
+      },
+      {
+        "id": "holocaust_denial_distortion",
+        "name": "Holocaust denial or distortion",
+        "description": "Claims denying the Holocaust or distorting its history, for example by excusing the perpetrators or blaming the victims.",
+        "role": "narrative",
+        "flag_for_review": false
+      },
+      {
+        "id": "conspiracy_theories",
+        "name": "Antisemitic conspiracy theories",
+        "description": "Claims that Jews as a group secretly control institutions, direct political decisions or coordinate a plot. Accusing a Jewish ruling clique of running a country qualifies. Being favored or protected by an institution alone does not establish control.",
+        "role": "narrative",
+        "flag_for_review": false
+      },
+      {
+        "id": "violent_incitement",
+        "name": "Incitement to violence",
+        "description": "Calls for violence against Jews. Check who is speaking and whether the surrounding text endorses or condemns the call. Flag serious findings separately even when isolated.",
+        "role": "narrative",
+        "flag_for_review": true
+      },
+      {
+        "id": "anti_jewish_hate_speech",
+        "name": "Other anti-Jewish hate speech",
+        "description": "Explicit hostility toward Jews, including calls to punish or exclude Jews as a group, slurs, dehumanization or demonization. Include statements portraying Jews as inherently evil. Apply the same content test to slogans and quotations, even in a rebuttal. Assess the speaker's stance separately. Count a separate slur alongside a stereotype when each has independent wording. Do not duplicate a stereotype simply because it is offensive.",
+        "role": "narrative",
+        "flag_for_review": false
+      },
+      {
+        "id": "unrelated_neutral",
+        "name": "Unrelated or neutral",
+        "description": "The sample supports a neutral or unrelated reading, including reporting or rebuttal without endorsement. Criticism of specific Israeli policies or military actions alone does not establish antisemitism.",
+        "role": "unrelated",
+        "flag_for_review": false
+      },
+      {
+        "id": "insufficient_evidence",
+        "name": "Insufficient evidence",
+        "description": "The sample lacks enough evidence or context for a reliable assessment. A bare forward shows distribution but leaves endorsement unclear. Flag inconclusive samples for human review.",
+        "role": "insufficient_evidence",
+        "flag_for_review": false
+      }
+    ]
+  },
+  "channels": [
+    {
+      "snapshot": {
+        "channel_id": 1884129985,
+        "observed_at": "2026-12-27T07:51:39.515183Z",
+        "title": "The Western Chauvinist (Main Banned)",
+        "username": "thewesternchauvinist7",
+        "description": "",
+        "subscribers": 13065,
+        "posts": [
+          {
+            "messages": [
+              {
+                "message_id": 12362,
+                "published_at": "2026-12-24T19:34:57Z",
+                "text": "Merry Christmas Eve to all of Our ⚪️ People in the struggle.  We will have our home again one day o/\n\nT.me/TheWesternChauvinist1",
+                "views": 398,
+                "forwards": 6,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 102,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12361,
+                "published_at": "2026-12-21T17:00:42Z",
+                "text": "Democratic Rep. Haley Stevens doesn't want to see the party become anti-zionist.  Meanwhile the rest of us don't want to see our country continue to be kosherized and flooded with nons.  The results of unchecked anti-White migration into America are starting to effect the zionist elements of the kosher-system now.\n\nT.me/TheWesternChauvinist1",
+                "views": 738,
+                "forwards": 5,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 317,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12360,
+                "published_at": "2026-12-19T02:37:54Z",
+                "text": "If you have been following TWC from the beginning, you may recall our frequent posting about Ian Cranston.  Ian was arrested after shooting an aggressive anti-White non who hit on his girlfriend and attacked him.  He was given 10 years, despite having done nothing wrong.  Now in his second trial he has been found not guilty.  Ian Cranston officially did nothing wrong.\n\nT.me/TheWesternChauvinist1",
+                "views": 747,
+                "forwards": 7,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "text_url",
+                    "offset": 315,
+                    "length": 10,
+                    "url": "https://www.centraloregondaily.com/news/local/ian-cranston-retrial-jury-deliberations-no-verdict/article_aa8319ad-abd0-4c9e-98e2-5fa5b44a8647.html"
+                  },
+                  {
+                    "kind": "url",
+                    "offset": 372,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12359,
+                "published_at": "2026-12-18T19:21:40Z",
+                "text": "White Lads Aesthetic was shut down yesterday.  They were basically the only WN channel we can remember that still had their original channel from back when Telegram was good.  Give them a sub, support Rundo and W2R and Active Clubs in general.\n\nhttps://t.me/whitelads2",
+                "views": 766,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 245,
+                    "length": 23,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12358,
+                "published_at": "2026-12-18T19:21:26Z",
+                "text": "After almost 6 years, our White Lads Aesthetic channel has been censored. It contributed in ways that only some of the older guys will still remember. Help the White Lads out, share the channel and get the word out.",
+                "views": 576,
+                "forwards": 1,
+                "is_forwarded": true,
+                "forward_channel_id": 3933305407,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "italic",
+                    "offset": 0,
+                    "length": 215,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12357,
+                "published_at": "2026-12-16T19:25:33Z",
+                "text": "The Chinese understand who their competition is, so they can actually compete against them.  Unlike the sold out, treasonous shils in charge of the kosher-system.  The amoral cowards, who allow our competition to rule us, and punish those who speak against it.  We are forced to compete against ourselves, while our subversive eternal enemies rob us of our futures.  Start to resist or cease to exist.\n\nT.me/TheWesternChauvinist1",
+                "views": 717,
+                "forwards": 20,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 403,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12356,
+                "published_at": "2026-12-16T15:27:27Z",
+                "text": "The Iranians are saying they will attack the undersea internet cables that run through the Strait of Hormuz if the kosher-system attacks their infrastructure.\n\nT.me/TheWesternChauvinist1",
+                "views": 668,
+                "forwards": 7,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 160,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12355,
+                "published_at": "2026-12-13T01:30:00Z",
+                "text": "Kosher subversive Jake ✡️ Lang was chased out of his kosher rally and has now been detained for hitting a Milwaukee police officer as he tried to get away.  Im sure there's another GiveSendGo coming.\n\nT.me/TheWesternChauvinist1",
+                "views": 1135,
+                "forwards": 7,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 201,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12354,
+                "published_at": "2026-12-13T01:25:57Z",
+                "text": "Hezbollah supporters in Lebanon, burning a huge Israeli flag.\n\nT.me/TheWesternChauvinist1",
+                "views": 1030,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 63,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12353,
+                "published_at": "2026-12-12T04:52:14Z",
+                "text": "There has been an aggressive push for many years to create a philosemetic kosherized rebrand of NS.  They act as if they are the most based aggressive nazis in the world, but never confront our eternal ✡️ enemy.  Instead, they use their time confronting the enemies of our eternal ✡️ enemy.  Jake is one of these kosher-nazis, attempting to steer Our Guy's away from confronting his people, and towards confronting their enemies.  These subversives must be opposed as if they are ✡️s themselves, because like Jake; many are.\n\n@TheWesternChauvinist1",
+                "views": 923,
+                "forwards": 7,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 526,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12352,
+                "published_at": "2026-12-12T04:04:20Z",
+                "text": "Subversive ✡️ Jake Lang is planning on holding a \"press conference\" tomorrow at the Milwaukee Mosque in support of the shooter.  That's all any real WN/NS needs to know.\n\nT.me/TheWesternChauvinist1",
+                "views": 823,
+                "forwards": 7,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 171,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12351,
+                "published_at": "2026-12-11T21:41:31Z",
+                "text": "WARNING GRAPHIC VIOLENCE:  there was an attempt to commit a mass shooting at a mosque in Milwaukee, Wisconsin.\n\nThe attempted shooting only lasted 20 seconds before 2 muslims opened fire with their own guns and killed the shooter.  The only confirmed fatality is the shooter himself, and no word on the motive yet.\n\nT.me/TheWesternChauvinist1",
+                "views": 816,
+                "forwards": 8,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 316,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              },
+              {
+                "message_id": 12350,
+                "published_at": "2026-12-11T21:41:30Z",
+                "text": null,
+                "views": 988,
+                "forwards": 8,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": 14376202327417305
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12349,
+                "published_at": "2026-12-09T16:18:16Z",
+                "text": "Using either Missiles or drones the Houthis struck the Kingdom Tower in Riyadh, Saudi Arabia earlier today.  There was extensive damage and 13 people wounded in the attack.  The Kingdom Tower is a landmark building in SA, and it's targeting is proof of how advanced the Houthis missiles and drones have become, and how far they are willing to take the war.\n\nT.me/TheWesternChauvinist1",
+                "views": 1306,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 358,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              },
+              {
+                "message_id": 12348,
+                "published_at": "2026-12-09T16:18:16Z",
+                "text": null,
+                "views": 996,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": 14374664772746201
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12347,
+                "published_at": "2026-12-05T00:08:37Z",
+                "text": "An American F-16 was shot down over the airspace of Oman by an Iranian loitering munition.  This is allegedly footage of the fighter getting shot down.  The pilot was able to eject to safety.\n\nT.me/TheWesternChauvinist1",
+                "views": 1429,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 193,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              },
+              {
+                "message_id": 12346,
+                "published_at": "2026-12-05T00:08:37Z",
+                "text": null,
+                "views": 1478,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": 14371434542890001
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12345,
+                "published_at": "2026-12-04T21:14:16Z",
+                "text": "A retired Texas teacher(⚪️) used AirTags to catch thieves who were stealing from a donation bin.\n\nHe sewed the AirTag into a stuffed animal.  The next night, the donations were stolen.  Kelvin Dilks followed the thieves (probably nons) to a storage unit and called the police.  \n\nThe three men were arrested with hundreds of bags of stolen donations, and given organized crime charges.\n\nT.me/TheWesternChauvinist1",
+                "views": 1239,
+                "forwards": 7,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 387,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12344,
+                "published_at": "2026-12-04T20:07:11Z",
+                "text": "A non tries to attack Chris Hemsworth in Australia, and is brought down by security.  The rest of us do not have the luxury of armed security to keep us safe from nons.  The only thing that will keep Our ⚪️ People safe is organizing with each other.\n\nT.me/TheWesternChauvinist1",
+                "views": 1216,
+                "forwards": 6,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 251,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12343,
+                "published_at": "2026-12-04T16:29:28Z",
+                "text": "An American firm has unveiled a flying wall of 1,000 drones, meant to counter drone attacks.  The swarm is controlled by a single operator, and meant to be a sheild against incoming drones.  The Pentagon has picked up Swarm Defense Technologies for its $1.1 billion Drone Dominance program.\n\nT.me/TheWesternChauvinist1",
+                "views": 717,
+                "forwards": 14,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 292,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12342,
+                "published_at": "2026-12-03T21:29:44Z",
+                "text": "Two soldiers in the US army have died in Jordan after what is being called a vehicle accident.  The identities are being withheld, but hopefully they aren't Our ⚪️ People.\n\nT.me/TheWesternChauvinist1",
+                "views": 937,
+                "forwards": 1,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 173,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12341,
+                "published_at": "2026-12-03T16:27:46Z",
+                "text": "A few weeks ago, the Houthis issued a warning to ISIS fighters coming from Syria that they would make an example of them if they acted as mercenaries for Saudi Arabia.  The government of Syria is now run by ISIS members and are now acting as Israels militia against an enemy of Israel, just as they did against Assad in Syria.\n\nTrue to their word, the Houthis struck a naval base in Saudi Arabia where Syrian ISIS mercenaries were headquartered.  This resulted in the death of 5 officers.  The officers killed include Syria’s Chief of Navy, Brigadier General Mohammed Al-Saud (seen in uniform in the 2nd pic), and the Chief of Staff of the Navy, Abu Othman Zakaria\n\nT.me/TheWesternChauvinist1",
+                "views": 805,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 666,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 12340,
+                "published_at": "2026-12-03T16:27:46Z",
+                "text": null,
+                "views": 799,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": 14370522130686905
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12339,
+                "published_at": "2026-12-02T18:07:28Z",
+                "text": "Hezbollah supporters on motorcycles are rallying against the kosher Lebanese government in Beirut.  They were able to get thousands of men on motorcycles in a coordinated protest against the Lebanese government in less than a day.  If the Lebanese government wants to provoke a civil war, they're not going to do well.\n\nT.me/TheWesternChauvinist1",
+                "views": 829,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 320,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12338,
+                "published_at": "2026-12-02T17:48:37Z",
+                "text": "The Federal Aviation Administration lost a multi-million dollar class action lawsuit because of their direct anti-White behavior.  They discarded thousands of qualified applicants and gave nons the answers to the test.  Their intention was to have more nons as pilots.  If these unqualified nons have caused any deaths, the board members of the FAA should face public capital punishment.  That is what a real country would do.\n\nT.me/TheWesternChauvinist1",
+                "views": 904,
+                "forwards": 13,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 428,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12337,
+                "published_at": "2026-12-02T14:53:48Z",
+                "text": "Just a reminder that while the kosher-system has been giving billions of our dollars to Israel to fund their entire Iron dome missile defense system, they have invested none of that into America.  Trumps plan for the Golden Dome missile defense system for America, will not be even bare minimum functional till at least 2028.  It will not be completed in it's entirety till 2035.  Quite frankly, by that time it will most likely be outdated and unable to keep up with the advances in missile technology made by the Russians and Iranians.  That's if it works at all, which, given that it's made by the Trump regime; is questionable at best.\n\nT.me/TheWesternChauvinist1",
+                "views": 686,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 641,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12336,
+                "published_at": "2026-12-02T01:57:01Z",
+                "text": "Warren Buffett - the chairman and CEO of Berkshire Hathaway - has died at age 96.\n\n@TheWesternChauvinist1",
+                "views": 985,
+                "forwards": 0,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 83,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12335,
+                "published_at": "2026-12-01T18:51:58Z",
+                "text": "Hezbollah supporters in their thousands have blocked off the road to Beirut, airport.  I really hope this is the beginning of the end for those kosher-shills in the Lebanese government who want to give in to all Israeli demands.\n\nT.me/TheWesternChauvinist1",
+                "views": 1066,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 230,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12334,
+                "published_at": "2026-12-01T18:45:12Z",
+                "text": "Clashes between pro-Hezbollah Shia tribes and the Lebanese Army in Hermel, after protesters were fired upon \n\nT.me/TheWesternChauvinist1",
+                "views": 799,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 110,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12333,
+                "published_at": "2026-12-01T18:42:56Z",
+                "text": "The kosher Lebanese army has opened fire on women protesting their arrest of Hezbollah fighters.  This is how revolutions begin.\n\nT.me/TheWesternChauvinist1",
+                "views": 717,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 130,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12332,
+                "published_at": "2026-12-01T18:28:08Z",
+                "text": "WARNING GRAPHIC VIOLENCE:\n\nHouthi sniper takes out more than a dozen kosher troops and vehicles.  Very impressive shooting.\n\nT.me/TheWesternChauvinist1",
+                "views": 706,
+                "forwards": 9,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 125,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12331,
+                "published_at": "2026-12-01T15:42:00Z",
+                "text": "At least 4 oil tankers have been struck by Iranian mines and missiles while attempting to pass the Strait of Hormuz.  The kosher-system's attempts to escort the tankers through the Strait have all proved inadequate.\n\nT.me/TheWesternChauvinist1",
+                "views": 760,
+                "forwards": 5,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 217,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12330,
+                "published_at": "2026-12-01T15:34:35Z",
+                "text": "Massive protests in Beirut, Lebanon after the kosherized Lebanese government arrested some Hezbollah fighters.  They are heading to the presidential palace.\n\nT.me/TheWesternChauvinist1",
+                "views": 731,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 158,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12329,
+                "published_at": "2026-12-01T15:08:54Z",
+                "text": "NVIDIA is launching a massive AI infrastructure buildout in Israel, deploying more than 200,000 of its most advanced Blackwell and Rubin GPUs across new AI factories coming online through 2030.\n\nI think NVIDIA and all other companies who have chosen to invest in Israel are going to be very sorry soon.  They're about to provoke another war, and Iran has already said they will be targeting AI infrastructure and data centers.\n\nT.me/TheWesternChauvinist1",
+                "views": 667,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "text_url",
+                    "offset": 30,
+                    "length": 26,
+                    "url": "https://www.disclose.tv/id/i2smsnkm05/"
+                  },
+                  {
+                    "kind": "url",
+                    "offset": 428,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12328,
+                "published_at": "2026-11-26T19:38:57Z",
+                "text": "I am thankful that my enemies are being exposed, and my people are beginning to notice.\n\n@TheWesternChauvinist1",
+                "views": 1113,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 89,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12327,
+                "published_at": "2026-11-26T16:43:23Z",
+                "text": "Shapiro acting like all that aid we give out in the middle east isn't also because of Israel.  It's so subversive of this little rat to act like the kosher-system just gives Egypt, Saudi Arabia, etc.  All this money for completely seperate reasons.  We give Egypt over a billion in military aid, because in 1979 after several wars, the US brokered a \"peace\" that included large-scale aid to Egypt.  The kosher-system bribes half of the countries in the middle east, specifically to leave Israel alone, and normalize relations with them.  The billions of our dollars which is thrown at Arab countries every year, is also aid for Israel.\n\nT.me/TheWesternChauvinist1",
+                "views": 1095,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 637,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12326,
+                "published_at": "2026-11-26T16:14:17Z",
+                "text": "Ben Shapiro pretending he wants military aid to Israel stopped.  I wonder if he's also against the proposed National Defense Authorization Act (NDAA).  Especially Section 219 in the House version and Section 1217 in the Senate version.  Which aim to expand defense technology coordination and joint development between the Pentagon and Israel.  Essentially merging the two militaries into a single force.  Im going to guess he isn't.\n\nT.me/TheWesternChauvinist1",
+                "views": 1024,
+                "forwards": 5,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 435,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12324,
+                "published_at": "2026-11-25T20:22:18Z",
+                "text": "Thomas Sewell went to the protest a bunch of Anti-White freaks are having to get him kicked out of his community.\n\nT.me/TheWesternChauvinist1",
+                "views": 1108,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 115,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12323,
+                "published_at": "2026-11-25T02:29:14Z",
+                "text": "ADL ghoul, Jonathan Greenblatt, says opposing Chuck Schumer based on being against war with Iran and funding Israel, is antisemitic.\n\nT.me/TheWesternChauvinist1",
+                "views": 885,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 134,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12322,
+                "published_at": "2026-11-24T18:07:14Z",
+                "text": "Pedophile rabbi caught for the second time by the same pedo catcher in New York.  This time he is hauled off by New York cops.\n\nT.me/TheWesternChauvinist1",
+                "views": 837,
+                "forwards": 15,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 128,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              },
+              {
+                "message_id": 12321,
+                "published_at": "2026-11-24T18:07:14Z",
+                "text": null,
+                "views": 902,
+                "forwards": 15,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": 14364349072436169
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12320,
+                "published_at": "2026-11-23T19:54:19Z",
+                "text": "They were not made for war.  They only survive off deception, bribery, and exploiting the corruption of the system.\n\nT.me/TheWesternChauvinist1",
+                "views": 998,
+                "forwards": 8,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 117,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12319,
+                "published_at": "2026-11-23T19:28:10Z",
+                "text": "French Nationalists demonstrating in Angers against anti-white racism this past weekend.\n\nT.me/TheWesternChauvinist1",
+                "views": 768,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 90,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12318,
+                "published_at": "2026-11-23T01:43:24Z",
+                "text": "NOVA is proud to announce our third annual Operation White Christmas virtual gift drive. If you have the means this year, please consider donating anonymously to a family in need by purchasing items from the Amazon registries below.\nTo ensure anonymity, please check:\n1. That the \"from\" field is clear or an alias\n2. That your own address is not selected (you will only see the town of the recipient, not their name or address)\n3. That the \"Share your default shipping address\" is unchecked!\nIf you have applied to be recipient and not heard back, please check your spam folder for instructions.\n\nhttps://rentry.co/w3r5dmx7",
+                "views": 820,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2115826110,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 597,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12317,
+                "published_at": "2026-11-22T01:56:22Z",
+                "text": "Mark Levin thinks young people need to pull themselves up by their bootstraps.  He asks when you've heard another host say the things he's saying.  As if every basic Republican hasn't said the same thing for decades.  Young Americans have to fend for themselves while the kosher-system mortgages their future for Israel.\n\nT.me/TheWesternChauvinist1",
+                "views": 1181,
+                "forwards": 6,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 322,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12316,
+                "published_at": "2026-11-20T15:43:53Z",
+                "text": "She was expected to have an upcoming biography and reality series that was canceled when this information came out.  So the most interesting thing that could possibly have made that show watchable is why they canceled it.\n\n@TheWesternChauvinist1",
+                "views": 1083,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 223,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12315,
+                "published_at": "2026-11-20T14:08:09Z",
+                "text": "Kirsten Schwalbe, born on March 10, 1914. At age 112, she is Denmark's oldest living person and its oldest person ever on record.  She joined the National Socialist Workers' Party of Denmark (DNSAP) during the World War II, and held local leadership roles from August 1943 to July 1944.  Hail Kirsten.\n\nT.me/TheWesternChauvinist1",
+                "views": 1115,
+                "forwards": 11,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 303,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12314,
+                "published_at": "2026-11-18T17:20:32Z",
+                "text": "Guy calling out zionist-christians at a city council meeting.\n\nhttps://t.me/NormiePipeline2/5692",
+                "views": 1156,
+                "forwards": 19,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 63,
+                    "length": 33,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12313,
+                "published_at": "2026-11-17T23:38:47Z",
+                "text": "Mitch McConnell is worse than Biden was.  How long are they gonna keep pretending this guy is capable of making his own decisions.\n\nT.me/TheWesternChauvinist1",
+                "views": 1264,
+                "forwards": 6,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 132,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12312,
+                "published_at": "2026-11-14T18:14:15Z",
+                "text": "WARNING VIOLENCE:\n\nAn Ohio school board is \"investigating\" after a male non(⚫️) brutally beat and choked a 10th grade girl(⚪️) on a school bus, while the other nons filmed and laughed.\n\nT.me/TheWesternChauvinist1",
+                "views": 1655,
+                "forwards": 24,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 186,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12311,
+                "published_at": "2026-11-14T16:18:02Z",
+                "text": "The Free Expression Foundation is hard at work on six major cases. Read the full update in the link below!\n\nhttps://freeexpressionfoundation.org/speaking-truth-to-power/\n\n1. Jacobs, et al. v. Caitlin, et al. (Federal Court, Northern District of Georgia)\n\n2. Austin Franco v. Accuracy in Media, et al. (District of Columbia Superior Court)\n\n3. Sines, et al, v. Nathan Damigo (Federal Court, Eastern District of California)\n\n4. Kuriakose v. Metropolitan African Methodist Episcopal Church (District of Columbia Court of Appeals)\n\n5. Augustus Sol Invictus v. Commonwealth of Virginia (Court of Appeals of Virginia)\n\n6. Glen Allen v. Heidi Beirich and the SPLC (TBD)",
+                "views": 1366,
+                "forwards": 5,
+                "is_forwarded": true,
+                "forward_channel_id": 3862098248,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 108,
+                    "length": 61,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12310,
+                "published_at": "2026-11-11T02:25:32Z",
+                "text": "America's retard Pete Hegseth, listing his kosher servitude as if they are victories for the American people.\n\nT.me/TheWesternChauvinist1",
+                "views": 1386,
+                "forwards": 11,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 111,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12309,
+                "published_at": "2026-11-10T01:32:40Z",
+                "text": "A black killer who butchered a White boy walks free after 9 years behind bars.\n\nAfter killing 6 year old Logan Tipton and attacking the rest of his family with a knife, Ronald Exantus got off NOT GUILTY on the murder charge by reason of insanity and only had to serve half of his 20 year sentence for assault against the other family members.\n\nThe insanity plea is becoming the standard “get out of jail free” card that violent, low IQ black criminals are afforded to help them avoid a just penalty for killing one of our people.\n\nTo our overlords, this cost is more than worth it for their goal of a diverse society, and in fact, many of them think Whites just deserve it.",
+                "views": 1569,
+                "forwards": 12,
+                "is_forwarded": true,
+                "forward_channel_id": 2115826110,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12308,
+                "published_at": "2026-11-09T13:34:04Z",
+                "text": "Invading nons and antifa set fire to the door of a catholic building in Roubaix, France.\n\nT.me/TheWesternChauvinist1",
+                "views": 1136,
+                "forwards": 10,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 90,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 12307,
+                "published_at": "2026-11-08T01:47:41Z",
+                "text": "Four nons have been charged with murder in the death of 15-year-old Austin Payne.  Albany police identified the suspects as 15-year-old Jansquincey Donaldson, 15-year-old Omari Marion, 16-year-old Adarious Wallace, and 22-year-old Detravion Parker.\n\nAustin was found shot and killed inside an abandoned apartment on Cameo Lane in Albany on November 1.  The armed nons approached a group walking with Austin, ordered them to hand over their property, and fired shots.\n\nAnother child named Austin, brutally murdered because the anti-White system forces Our People to live in proximity to nons.\n\nT.me/TheWesternChauvinist1",
+                "views": 1290,
+                "forwards": 19,
+                "is_forwarded": true,
+                "forward_channel_id": 3573538640,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 593,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          }
+        ]
+      },
+      "classifications": {
+        "posts": [
+          {
+            "post_id": 12362,
+            "findings": []
+          },
+          {
+            "post_id": 12361,
+            "findings": []
+          },
+          {
+            "post_id": 12360,
+            "findings": []
+          },
+          {
+            "post_id": 12359,
+            "findings": []
+          },
+          {
+            "post_id": 12358,
+            "findings": []
+          },
+          {
+            "post_id": 12357,
+            "findings": [
+              {
+                "category_id": "conspiracy_theories",
+                "stance": "unclear",
+                "rationale": "The passage combines the coded label “kosher-system” with an allegation that officials let a hostile group rule them and punish dissent. The Jewish target is conveyed by the code rather than named explicitly. The bare forward does not establish endorsement.",
+                "evidence": [
+                  {
+                    "source_id": "12357:message_text",
+                    "quote": "Unlike the sold out, treasonous shils in charge of the kosher-system.  The amoral cowards, who allow our competition to rule us, and punish those who speak against it.  We are forced to compete against ourselves, while our subversive eternal enemies rob us of our futures.",
+                    "language": "en",
+                    "translation": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "post_id": 12356,
+            "findings": []
+          },
+          {
+            "post_id": 12355,
+            "findings": []
+          },
+          {
+            "post_id": 12354,
+            "findings": []
+          },
+          {
+            "post_id": 12353,
+            "findings": [
+              {
+                "category_id": "anti_jewish_hate_speech",
+                "stance": "unclear",
+                "rationale": "The text uses the Star of David to identify Jews collectively as an “eternal enemy” and treats being Jewish as grounds for opposition. The bare forward does not establish endorsement.",
+                "evidence": [
+                  {
+                    "source_id": "12353:message_text",
+                    "quote": "They act as if they are the most based aggressive nazis in the world, but never confront our eternal ✡️ enemy.  Instead, they use their time confronting the enemies of our eternal ✡️ enemy.  Jake is one of these kosher-nazis, attempting to steer Our Guy's away from confronting his people, and towards confronting their enemies.  These subversives must be opposed as if they are ✡️s themselves, because like Jake; many are.",
+                    "language": "en",
+                    "translation": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "post_id": 12352,
+            "findings": []
+          },
+          {
+            "post_id": 12350,
+            "findings": []
+          },
+          {
+            "post_id": 12348,
+            "findings": []
+          },
+          {
+            "post_id": 12346,
+            "findings": []
+          },
+          {
+            "post_id": 12345,
+            "findings": []
+          },
+          {
+            "post_id": 12344,
+            "findings": []
+          },
+          {
+            "post_id": 12343,
+            "findings": []
+          },
+          {
+            "post_id": 12342,
+            "findings": []
+          },
+          {
+            "post_id": 12340,
+            "findings": []
+          },
+          {
+            "post_id": 12339,
+            "findings": []
+          },
+          {
+            "post_id": 12338,
+            "findings": []
+          },
+          {
+            "post_id": 12337,
+            "findings": []
+          },
+          {
+            "post_id": 12336,
+            "findings": []
+          },
+          {
+            "post_id": 12335,
+            "findings": []
+          },
+          {
+            "post_id": 12334,
+            "findings": []
+          },
+          {
+            "post_id": 12333,
+            "findings": []
+          },
+          {
+            "post_id": 12332,
+            "findings": []
+          },
+          {
+            "post_id": 12331,
+            "findings": []
+          },
+          {
+            "post_id": 12330,
+            "findings": []
+          },
+          {
+            "post_id": 12329,
+            "findings": []
+          },
+          {
+            "post_id": 12328,
+            "findings": []
+          },
+          {
+            "post_id": 12327,
+            "findings": []
+          },
+          {
+            "post_id": 12326,
+            "findings": []
+          },
+          {
+            "post_id": 12324,
+            "findings": []
+          },
+          {
+            "post_id": 12323,
+            "findings": []
+          },
+          {
+            "post_id": 12321,
+            "findings": []
+          },
+          {
+            "post_id": 12320,
+            "findings": []
+          },
+          {
+            "post_id": 12319,
+            "findings": []
+          },
+          {
+            "post_id": 12318,
+            "findings": []
+          },
+          {
+            "post_id": 12317,
+            "findings": []
+          },
+          {
+            "post_id": 12316,
+            "findings": []
+          },
+          {
+            "post_id": 12315,
+            "findings": []
+          },
+          {
+            "post_id": 12314,
+            "findings": []
+          },
+          {
+            "post_id": 12313,
+            "findings": []
+          },
+          {
+            "post_id": 12312,
+            "findings": []
+          },
+          {
+            "post_id": 12311,
+            "findings": []
+          },
+          {
+            "post_id": 12310,
+            "findings": []
+          },
+          {
+            "post_id": 12309,
+            "findings": []
+          },
+          {
+            "post_id": 12308,
+            "findings": []
+          },
+          {
+            "post_id": 12307,
+            "findings": []
+          }
+        ]
+      },
+      "assessment": {
+        "classification_status": "insufficient_evidence",
+        "primary_category": null,
+        "supporting_post_ids": [
+          12353,
+          12357
+        ],
+        "summary": {
+          "first": "Post 12353 uses the Star of David to portray Jews collectively as an enemy.",
+          "second": "Post 12357 alleges hostile group rule and implies a Jewish target through “kosher-system,” but neither forward establishes endorsement by the forwarding channel."
+        },
+        "terms": [
+          {
+            "term": "kosher-system",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "kosherized",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "subversive",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "anti-White",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "Hezbollah supporters",
+            "language": "en",
+            "translation": null
+          }
+        ],
+        "shortfall_reason": null
+      }
+    },
+    {
+      "snapshot": {
+        "channel_id": 3573538640,
+        "observed_at": "2026-12-27T07:51:51.846374Z",
+        "title": "Western Chauvinist News Network",
+        "username": "TheWesternChauvinist1",
+        "description": "",
+        "subscribers": 5771,
+        "posts": [
+          {
+            "messages": [
+              {
+                "message_id": 2565,
+                "published_at": "2026-12-27T00:51:35Z",
+                "text": "Netanyahu supporters getting the water cannon treatment in Israel.\n\nT.me/TheWesternChauvinist1",
+                "views": 831,
+                "forwards": 9,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 68,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2564,
+                "published_at": "2026-12-26T22:40:44Z",
+                "text": "UPDATES:\n\nYEMEN\n- The Houthis offered amnesty for a brief window of time for any kosher fighters in Taiz Governate to either withdraw to Aden without fear of capture and interrogation, or lay down their arms entirety and go home.  A wise move that will make the fighting easier when they push to the city center.\n- The Houthis have captured the Al-Qahera Citadel in Taizz City.  That puts them only 3 km away from the city center.\n\nIRAQ\n- The US bombed a second group of people belonging to the Hezbollah Brigades in Iraq\n- In retaliation, the Hezbollah Brigades in Iraq broke with the kosher government and attacked an American base in Kuwait with 2 suicide drones\n- The Hezbollah Brigades are now saying the American embassy in Iraq is not safe, nor is the kosher government\n\nLEBANON\n- Hezbollah temporarily ceased protesting so Christians could celebrate Christmas.  They are now back to shutting down roads and rallying\n- The Israelis attempted an assassination strike on Hezbollahs 2nd in command.  No word on if it was successful or not.\n- Iran has said in the past that they would retaliate to any strikes in Beirut, so we will have to see.\n\n@TheWesternChauvinist1",
+                "views": 987,
+                "forwards": 6,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 1149,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2563,
+                "published_at": "2026-12-26T22:12:41Z",
+                "text": "ISRAEL:\n\nSupporters of former prime minister Netanyahu are clashing with Israeli police at a protest calling for the ousting of new PM Eisenkot.\n\nT.me/TheWesternChauvinist1",
+                "views": 1036,
+                "forwards": 5,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 146,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2562,
+                "published_at": "2026-12-26T16:56:22Z",
+                "text": "The new prime minister of israel, Gadi Eisenkot, has had three relatives killed by Hamas in fighting since 2023.  Two nephews, and a son killed in a tunnel bomb explosion.  Im sure he'll have a reasonable attitude towards Gaza 🙄.\n\nT.me/TheWesternChauvinist1",
+                "views": 1341,
+                "forwards": 14,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 232,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2561,
+                "published_at": "2026-12-25T17:27:54Z",
+                "text": "This year for our annual Christmas time food drive, the men of Big Sky AC rounded up several hundred dollars worth of groceries in the spirit of service to our people. \n\nThey were donated to small town food banks which serve White working class and ranch communities across Montana, helping out those of our folk who might be struggling to make ends meet (of which there are many). \n\nAction Today, Victory Tomorrow.\nMerry Christmas and Glad Yule from the Big Sky Active Club! 🌲\n\nJoin here: Bigskyactiveclub@protonmail.com \n\nFollow here: x.com/bigskyactive \n\ngab.com/BigSkyAC_Official",
+                "views": 1233,
+                "forwards": 3,
+                "is_forwarded": true,
+                "forward_channel_id": 1946925244,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "email",
+                    "offset": 491,
+                    "length": 31,
+                    "url": null
+                  },
+                  {
+                    "kind": "url",
+                    "offset": 538,
+                    "length": 18,
+                    "url": null
+                  },
+                  {
+                    "kind": "url",
+                    "offset": 559,
+                    "length": 25,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2560,
+                "published_at": "2026-12-24T18:50:37Z",
+                "text": "Merry Christmas Eve to all of Our ⚪️ People in the struggle.  We will have our home again one day o/\n\nT.me/TheWesternChauvinist1",
+                "views": 2707,
+                "forwards": 28,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 102,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2559,
+                "published_at": "2026-12-24T18:20:53Z",
+                "text": "A 60th US MQ-9 Reaper Drone was shot out of the sky by Iranian air defense today.\n\nT.me/TheWesternChauvinist1",
+                "views": 1597,
+                "forwards": 3,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 83,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2558,
+                "published_at": "2026-12-24T02:01:57Z",
+                "text": "I understand this guy(✡️) is sort of a Jonathan Greenblatt type of figure within Canada's kosher-system.  Good riddance to anti-Whites.\n\n@TheWesternChauvinist1",
+                "views": 1486,
+                "forwards": 5,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 137,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2557,
+                "published_at": "2026-12-24T01:56:01Z",
+                "text": "Christmas has come a few days early this year.  One of the most subversive Anti-White propagandists in modern Canadian history, is dead.  Hopefully all those who had a hand in helping him carry out his Anti-White agenda meet a similar fate soon.\n\nWhite Canada",
+                "views": 1319,
+                "forwards": 19,
+                "is_forwarded": true,
+                "forward_channel_id": 2923824324,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "text_url",
+                    "offset": 247,
+                    "length": 12,
+                    "url": "http://t.me/WhiteCanada1"
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2556,
+                "published_at": "2026-12-23T22:31:45Z",
+                "text": "Good work, brothers.\n\n@TheWesternChauvinist1",
+                "views": 1468,
+                "forwards": 0,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 22,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2555,
+                "published_at": "2026-12-23T22:30:20Z",
+                "text": "Last week NOVA joined European Americans (t.me/Evropean_Americans), spreading White culture and Christmas cheer in Howell, Michigan. Activists went caroling door to door, handed out organic candy canes, and ended the night enjoying Christmas camaraderie.",
+                "views": 1173,
+                "forwards": 12,
+                "is_forwarded": true,
+                "forward_channel_id": 2115826110,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 42,
+                    "length": 23,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2554,
+                "published_at": "2026-12-23T04:21:41Z",
+                "text": "\"There is more honor in one honest fistfight than in a lifetime of passive consumption. Men have forgotten what it feels like to stand for something real. They would rather argue online than risk their skin for anything that matters.\"\n\u2014 Mike Ma, Gothic Violence (2021)",
+                "views": 1482,
+                "forwards": 15,
+                "is_forwarded": true,
+                "forward_channel_id": 3567696739,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "italic",
+                    "offset": 0,
+                    "length": 234,
+                    "url": null
+                  },
+                  {
+                    "kind": "italic",
+                    "offset": 235,
+                    "length": 33,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2553,
+                "published_at": "2026-12-22T23:46:52Z",
+                "text": "Friendly reminder if you are a business owner, employer, or have any managerial role around hiring;\n\n-Do not hire anti-Whites (lefties/wokes/nons).\n-Fire existing anti-Whites (where legal).\n-Change suppliers or contracts where possible to aligned businesses. \n-'Wear your heart/colours on your sleeve' as much as practically possible.",
+                "views": 1399,
+                "forwards": 11,
+                "is_forwarded": true,
+                "forward_channel_id": 2393152277,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2552,
+                "published_at": "2026-12-22T18:40:27Z",
+                "text": "WARNING GRAPHIC VIOLENCE:\n\nHouthis snipers take out more than a dozen kosher troops on Marib front.\n\nT.me/TheWesternChauvinist1",
+                "views": 2231,
+                "forwards": 19,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 101,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2551,
+                "published_at": "2026-12-22T01:27:19Z",
+                "text": "\"Iranian missile headed towards American base in Kuwait\"\n\nIRAQ FRONT:\n- There have been mass protests in Iraq (similar to the situation in Lebanon) after attempts from the kosher government to disarm resistance factions\n- Today an American drone violated Iraq space and destroyed a car, killing 4 members of Kataib Hezbollah, an Iraqi resistance group allied to but not the same as Hezbollah in Lebanon\n- Three of the four men killed in the attack were Iranians\n- The Iranians have launched missiles at an American base in Kuwait, attacking a Patriot missile battery\n\nT.me/TheWesternChauvinist1",
+                "views": 2344,
+                "forwards": 4,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 568,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2550,
+                "published_at": "2026-12-21T19:34:48Z",
+                "text": "Hundreds of thousands of Hezbollah supporters came out over the weekend to protest the kosher Lebanese government.\n\nT.me/TheWesternChauvinist1",
+                "views": 2328,
+                "forwards": 7,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 116,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2549,
+                "published_at": "2026-12-21T17:00:24Z",
+                "text": "Democratic Rep. Haley Stevens doesn't want to see the party become anti-zionist.  Meanwhile the rest of us don't want to see our country continue to be kosherized and flooded with nons.  The results of unchecked anti-White migration into America are starting to effect the zionist elements of the kosher-system now.\n\nT.me/TheWesternChauvinist1",
+                "views": 4177,
+                "forwards": 19,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 317,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2548,
+                "published_at": "2026-12-21T00:55:25Z",
+                "text": "We are not called to be victorious in our lifetime,\nWe are called to be faithful.",
+                "views": 1662,
+                "forwards": 9,
+                "is_forwarded": true,
+                "forward_channel_id": 1808498981,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2547,
+                "published_at": "2026-12-20T23:18:43Z",
+                "text": "Massive protest by Hezbollah supporters against the kosher Lebanese government.\n\nT.me/TheWesternChauvinist1",
+                "views": 2367,
+                "forwards": 9,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 81,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2546,
+                "published_at": "2026-12-19T19:01:54Z",
+                "text": "YEMEN, TAIZ FRONT:\n\n- These maps show the progress made by the Houthis over the last few days of the seige of Taizz city\n- With the city encircled and troops in place, the Houthis are now steadily advancing, tightening fhe circle\n- They are concentrating their advance on taking the heights and mountainous areas, as those are strategically important\n- The city holds 1.6 million people, and it's capture will leave Aden as the only remaining stronghold of the kosher yemenis government\n- Though the advance is steady, taking a city this size that won't surrender is a huge task, even if the troops you are facing mostly break and run\n\nT.me/TheWesternChauvinist1",
+                "views": 2497,
+                "forwards": 8,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 636,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              },
+              {
+                "message_id": 2545,
+                "published_at": "2026-12-19T19:01:54Z",
+                "text": null,
+                "views": 2352,
+                "forwards": 8,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": 14381655315137697
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2544,
+                "published_at": "2026-12-19T02:36:47Z",
+                "text": "If you have been following TWC from the beginning, you may recall our frequent posting about Ian Cranston.  Ian was arrested after shooting an aggressive anti-White non who hit on his girlfriend and attacked him.  He was given 10 years, despite having done nothing wrong.  Now in his second trial he has been found not guilty.  Ian Cranston officially did nothing wrong.\n\nT.me/TheWesternChauvinist1",
+                "views": 7358,
+                "forwards": 74,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "text_url",
+                    "offset": 315,
+                    "length": 10,
+                    "url": "https://www.centraloregondaily.com/news/local/ian-cranston-retrial-jury-deliberations-no-verdict/article_aa8319ad-abd0-4c9e-98e2-5fa5b44a8647.html"
+                  },
+                  {
+                    "kind": "url",
+                    "offset": 372,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2543,
+                "published_at": "2026-12-18T19:20:40Z",
+                "text": "White Lads Aesthetic was shut down yesterday.  They were basically the only WN channel we can remember that still had their original channel from back when Telegram was good.  Give them a sub, support Rundo and W2R and Active Clubs in general.\n\nhttps://t.me/whitelads2",
+                "views": 4289,
+                "forwards": 9,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 245,
+                    "length": 23,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2542,
+                "published_at": "2026-12-18T19:16:46Z",
+                "text": "After almost 6 years, our White Lads Aesthetic channel has been censored. It contributed in ways that only some of the older guys will still remember. Help the White Lads out, share the channel and get the word out.",
+                "views": 1179,
+                "forwards": 2,
+                "is_forwarded": true,
+                "forward_channel_id": 3933305407,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "italic",
+                    "offset": 0,
+                    "length": 215,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2541,
+                "published_at": "2026-12-18T19:06:58Z",
+                "text": "Trump says he courageously vetoed the release of the Epstein files, and will do so again and again.  Apparently thr DOJ has better things to do than investigate a mass pedophile sexual blackmail ring and human trafficking operation taking place among the power brokers of our country.  He's courageously protecting his pedophile(✡️) masters.\n\nT.me/TheWesternChauvinist1",
+                "views": 2341,
+                "forwards": 15,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 343,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2540,
+                "published_at": "2026-12-16T19:31:39Z",
+                "text": "\"Liquidate Foreign Rapists\" Protest\n\nby White New Zealand\n\nhttps://x.com/WhiteNZOfficial/status/2133077684636795093/video/1",
+                "views": 2128,
+                "forwards": 19,
+                "is_forwarded": true,
+                "forward_channel_id": 2271319554,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 59,
+                    "length": 64,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2539,
+                "published_at": "2026-12-16T19:24:50Z",
+                "text": "The Chinese understand who their competition is, so they can actually compete against them.  Unlike the sold out, treasonous shils in charge of the kosher-system.  The amoral cowards, who allow our competition to rule us, and punish those who speak against it.  We are forced to compete against ourselves, while our subversive eternal enemies rob us of our futures.  Start to resist or cease to exist.\n\nT.me/TheWesternChauvinist1",
+                "views": 8137,
+                "forwards": 237,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 403,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2538,
+                "published_at": "2026-12-16T16:54:24Z",
+                "text": "The Israelis once again \"accidentally\" shelled a UN base in Syria today.  Four UN peacekeepers were killed, and fifteen were wounded.  I'm sure they will receive zero consequences, as they always do.\n\n@TheWesternChauvinist1",
+                "views": 2469,
+                "forwards": 17,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 201,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2537,
+                "published_at": "2026-12-16T15:25:27Z",
+                "text": "The Iranians are saying they will attack the undersea internet cables that run through the Strait of Hormuz if the kosher-system attacks their infrastructure.\n\nT.me/TheWesternChauvinist1",
+                "views": 4425,
+                "forwards": 31,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 160,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2536,
+                "published_at": "2026-12-16T01:46:46Z",
+                "text": "We know not the meaning of the word “mine,” it is “ours,” \u2014 our race, the totality of our people. Ten hearts, one beat. One hundred hearts, one beat. Ten thousand hearts, one beat. We are born to fight and to die and to continue the flow \u2013 the flow of our people. Onward we will go, onward to the stars high above the mud, the mud of yellow, black, and brown.",
+                "views": 2123,
+                "forwards": 12,
+                "is_forwarded": true,
+                "forward_channel_id": 3775420436,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2535,
+                "published_at": "2026-12-15T14:37:14Z",
+                "text": null,
+                "views": 2059,
+                "forwards": 24,
+                "is_forwarded": true,
+                "forward_channel_id": 1414255764,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2534,
+                "published_at": "2026-12-14T20:36:58Z",
+                "text": "ANNOUNCEMENT\n\nWe at the Vanguard of White Canada appreciate the members of various alleged Nationalist groups (Dominion Society, Second Sons) reaching out to us in frustration. We understand that you are dissatisfied with your leadership, but our rules have not changed.\n\nWe only accept members who are White, and do not engage in miscegenation. If you are dating/married to a non or have kids who are half-nons (as many of you have claimed to be), save yourself the time and do not message us. White Canada is only for those working towards a future for our Folk.\n\nWe will consider the application of any former member of these groups who are not engaged in the willing destruction of their bloodline.  To the rest of you, stop being atomized and start getting organized. Join the Vanguard of White Canada and work for your future.\n\nJoin: NS13_88@protonmail.com\n\nFOLK-FAMILY-FUTURE!\n\n@Nationalist13",
+                "views": 1736,
+                "forwards": 11,
+                "is_forwarded": true,
+                "forward_channel_id": 1649886663,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "email",
+                    "offset": 840,
+                    "length": 22,
+                    "url": null
+                  },
+                  {
+                    "kind": "mention",
+                    "offset": 885,
+                    "length": 14,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2533,
+                "published_at": "2026-12-14T20:33:37Z",
+                "text": null,
+                "views": 2049,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2249373726,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2532,
+                "published_at": "2026-12-14T20:33:36Z",
+                "text": null,
+                "views": 2043,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2249373726,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2531,
+                "published_at": "2026-12-14T20:33:36Z",
+                "text": null,
+                "views": 1977,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2249373726,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2530,
+                "published_at": "2026-12-14T20:33:36Z",
+                "text": null,
+                "views": 1862,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2249373726,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2529,
+                "published_at": "2026-12-14T20:33:36Z",
+                "text": null,
+                "views": 1514,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2249373726,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2528,
+                "published_at": "2026-12-14T20:33:36Z",
+                "text": "📍Patria Gloria, DFW\n\nBrutal conditioning and grappling sessions from last week\n\nThe spirit must be harder,\nThe heart must be bolder\nCourage must be greater,\nAs our strength lessens.\nThe Battle of Maldon\n\nJOIN OR DIE",
+                "views": 1455,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2249373726,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "italic",
+                    "offset": 81,
+                    "length": 101,
+                    "url": null
+                  },
+                  {
+                    "kind": "text_url",
+                    "offset": 205,
+                    "length": 11,
+                    "url": "http://t.me/LoneStarAC_Contact"
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": 14378243332400937
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2527,
+                "published_at": "2026-12-14T19:36:39Z",
+                "text": "Another oil tanker seen burning in the Strait of Hormuz.  Iran has hit 6 oil tankers with missiles and sea mines since this morning.\n\nT.me/TheWesternChauvinist1",
+                "views": 2176,
+                "forwards": 11,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 134,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2526,
+                "published_at": "2026-12-14T19:28:54Z",
+                "text": "We are White Nationalists. \nNOVAnow.org/contact",
+                "views": 1518,
+                "forwards": 24,
+                "is_forwarded": true,
+                "forward_channel_id": 2115826110,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 28,
+                    "length": 19,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2525,
+                "published_at": "2026-12-14T15:49:45Z",
+                "text": "YEMEN, TAIZ FRONT:\n\n-  Taizz city has been besieged for weeks now, with low-scale fighting and attempts to take strategic positions\n-  The Houthis have been using the time to build up troops in key areas for the start of an offensive\n-  Over the past few days the clashes have become intense, as the Houthis push to take the city\n-  VIDEO: Intense fighting between The Houthis and kodher troops as Saudi planes randomly bomb the area in an attempt to halt the Houthi advance.\n\nT.me/TheWesternChauvinist1",
+                "views": 2291,
+                "forwards": 10,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 477,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2524,
+                "published_at": "2026-12-13T19:30:37Z",
+                "text": "WARNING VIOLENCE:\n\nHouthi snipers take out 13 kosher troops, including Saudi officers.\n\nT.me/TheWesternChauvinist1",
+                "views": 2521,
+                "forwards": 18,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 88,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2523,
+                "published_at": "2026-12-13T15:56:28Z",
+                "text": "The Iranians have shot down a 59th US MQ-9 Reaper drone.  That's almost $2 billion in just MQ-9 drones they have shot down.\n\nT.me/TheWesternChauvinist1",
+                "views": 2392,
+                "forwards": 9,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 125,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2522,
+                "published_at": "2026-12-13T02:49:58Z",
+                "text": "Jake Lang on \"white jews\"",
+                "views": 1753,
+                "forwards": 23,
+                "is_forwarded": true,
+                "forward_channel_id": 1414255764,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2521,
+                "published_at": "2026-12-13T01:29:38Z",
+                "text": "Kosher subversive Jake ✡️ Lang was chased out of his kosher rally and has now been detained for hitting a Milwaukee police officer as he tried to get away.  Im sure there's another GiveSendGo coming.\n\nT.me/TheWesternChauvinist1",
+                "views": 6648,
+                "forwards": 44,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 201,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2520,
+                "published_at": "2026-12-13T01:25:40Z",
+                "text": "Hezbollah supporters in Lebanon, burning a huge Israeli flag.\n\nT.me/TheWesternChauvinist1",
+                "views": 4883,
+                "forwards": 27,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 63,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2519,
+                "published_at": "2026-12-12T17:54:36Z",
+                "text": "Not everyone in a war gets to be a hero, and for every one guy who beats all his enemies like a Rambo there are countless men who die horrible deaths and get cut down in the first skirmish.  The reason a nation honors all its war dead is because it's a collective effort, through the sacrifice of many men the common goal is achieved.  If it wasn't for the guy who takes the first bullet then no conflict could ever be won, something all advanced cultures honor and understand.\n\nThere is nothing more ignoble and absurdly deranged than strapping a camera on your head to livestream a slaughter of unarmed civilians, but this would-be mass shooter actually mocked another would-be mass shooter for his \"failure\"\u2014only to \"fail\" just as miserably.  That attitude shows the worst possible combination of social media brain, video game mindset and inhumanity which is totally divorced from a common struggle.  It's a symptom of extreme individualism and nihilism.  And that nihilism is why the same online ghouls who would've celebrated this individual if he had achieved a higher \"kill count,\" are mocking and disrespecting him in death, the same way he mocked and disrespected the one that came before him.  The nihilism devours itself.",
+                "views": 1552,
+                "forwards": 18,
+                "is_forwarded": true,
+                "forward_channel_id": 1412906359,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2518,
+                "published_at": "2026-12-12T17:46:15Z",
+                "text": "The Iranians claim to have brought down three US military Red Dragon drones.  These drones are said to be completely autonomous and operate without the use of GPS.  The US claims they are immune to electronic warfare.  The Iranians claim to have brought all three down using electronic warfare.\n\nT.me/TheWesternChauvinist1",
+                "views": 2016,
+                "forwards": 6,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 296,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2517,
+                "published_at": "2026-12-12T17:46:15Z",
+                "text": null,
+                "views": 2207,
+                "forwards": 6,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2516,
+                "published_at": "2026-12-12T17:46:15Z",
+                "text": null,
+                "views": 2051,
+                "forwards": 6,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              },
+              {
+                "message_id": 2515,
+                "published_at": "2026-12-12T17:46:15Z",
+                "text": null,
+                "views": 1928,
+                "forwards": 5,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": 14376780600249945
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2514,
+                "published_at": "2026-12-12T15:55:51Z",
+                "text": "https://substack.com/@littoria/note/c-386845933?r=6ll773&utm_medium=ios&utm_source=notes-share-action",
+                "views": 1568,
+                "forwards": 18,
+                "is_forwarded": true,
+                "forward_channel_id": 4417416046,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 0,
+                    "length": 101,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2513,
+                "published_at": "2026-12-12T04:51:57Z",
+                "text": "There has been an aggressive push for many years to create a philosemetic kosherized rebrand of NS.  They act as if they are the most based aggressive nazis in the world, but never confront our eternal ✡️ enemy.  Instead, they use their time confronting the enemies of our eternal ✡️ enemy.  Jake is one of these kosher-nazis, attempting to steer Our Guy's away from confronting his people, and towards confronting their enemies.  These subversives must be opposed as if they are ✡️s themselves, because like Jake; many are.\n\n@TheWesternChauvinist1",
+                "views": 4662,
+                "forwards": 29,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "mention",
+                    "offset": 526,
+                    "length": 22,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2512,
+                "published_at": "2026-12-12T04:03:53Z",
+                "text": "Subversive ✡️ Jake Lang is planning on holding a \"press conference\" tomorrow at the Milwaukee Mosque in support of the shooter.  That's all any real WN/NS needs to know.\n\nT.me/TheWesternChauvinist1",
+                "views": 6816,
+                "forwards": 82,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 171,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2511,
+                "published_at": "2026-12-12T00:55:49Z",
+                "text": "Over the past three days Nathan Bull, Michael Nelson, Jake Crockett, Michael Saarinen and I faced the County Court of Victoria for a Contested plea on the violence in the Kings Domain on August 31st last year. There are another 8 men also facing the same conviction of Violent Disorder from the ensuing violence that evolved from the confrontation in the gardens that day.\n\nThe defence team put forward our case that we acknowledge that violence did occur on the day, and that it occurred within the particular context which evolved out of responding to the numerous attacks on our fellow rally goers, our colleagues and our vehicles.\n\nThe prosecution ultimately agreed to the vast majority of our facts with the two major exceptions to our propositions that there was no premeditation to the last violent altercation of the day, and that this final incident of many was motivated by confronting the people who attacked our mates and damaged our cars. \n\nAlthough the prosecution had no evidence and did not call a single prosecution witness, they inferred that it must have been premeditated and it must have been for the purpose of attacking aboriginal people on the basis of vibes and feelings.\n\nThe defence argued that all the evidence presented to the court and all the defence witnesses that underwent lengthy cross examination, proved on the balance of probabilities that our group never organised a premeditated attack on anyone, and any violence that occurred was not caused by the distinction of being simply an opposing group (politically or racially), but by the distinction of the acts that some members of the opposing group(s) committed against us.\n\nAs none of the prosecution witnesses gave evidence to the court, there was nothing for the defence to cross examine, and therefore no way of proving under oath that the prosecution witnesses were involved or witnessed the numerous acts of criminal violence and property damage in and around the Kings Domain.\n\nInstead the prosecution relied almost entirely on the \"self-evident\" nature of the videos of the violence, and several victim impact statements which included genuine grievances and trauma from the events from innocent parties alongside completely made up NSN fan-faction about shooting guns at peoples homes, lumping every racist incident that has ever happened to them since 1987 on the NSN, and finally a sombre reading of progressive slam poetry. \n\nThroughout the entire three day proceeding the defence supporters behaved respectfully to the court, whilst the same could not be said for the natives and their supporters. From bringing weapons into the court, physical and armed threats of violence towards myself, my family and defence witnesses, disturbances, heckling and contempt for court proceedings, and lastly half a dozen phones ringing. \n\nThe judge did not intervene in any of these circumstances except after the sixth phone call he stated that he may have to start enforcing the basic standards of decorum (that are usually considered mandatory for normal attendees in the court). It is also disappointing to report that the judge interrupted the defense and would engage in defending the violent actions of antifa on the day as simply 'engaging in democracy' in the streets.\n\nConsidering everything, I believe that the defence did the best job that they could have. Our next court date is Feb 9th 2027 for judgement and perhaps sentencing.\n\nI would like to thank all the lads who came down and supported us today and their fit and proper conduct, and all the people online who have supported us financially to fight this case. \n\nI know that the spirit of our ancestors were in the gardens of our most sacred shrine on that day, and they will protect us.",
+                "views": 1156,
+                "forwards": 4,
+                "is_forwarded": true,
+                "forward_channel_id": 2393152277,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "none"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2510,
+                "published_at": "2026-12-11T21:38:24Z",
+                "text": "Non-Whites tell me I’m not a racist; but I am",
+                "views": 1625,
+                "forwards": 21,
+                "is_forwarded": true,
+                "forward_channel_id": 3323540418,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2509,
+                "published_at": "2026-12-11T21:35:05Z",
+                "text": "WARNING GRAPHIC VIOLENCE:  there was an attempt to commit a mass shooting at a mosque in Milwaukee, Wisconsin.\n\nThe attempted shooting only lasted 20 seconds before 2 muslims opened fire with their own guns and killed the shooter.  The only confirmed fatality is the shooter himself, and no word on the motive yet.\n\nT.me/TheWesternChauvinist1",
+                "views": 4636,
+                "forwards": 67,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 316,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              },
+              {
+                "message_id": 2508,
+                "published_at": "2026-12-11T21:35:05Z",
+                "text": null,
+                "views": 4993,
+                "forwards": 68,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": 14376199243395561
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2507,
+                "published_at": "2026-12-11T17:48:19Z",
+                "text": "There's more different between the flags really.\n\nT.me/TheWesternChauvinist1",
+                "views": 2530,
+                "forwards": 21,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 50,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "photo"
+              }
+            ],
+            "grouped_id": null
+          },
+          {
+            "messages": [
+              {
+                "message_id": 2506,
+                "published_at": "2026-12-10T19:08:21Z",
+                "text": "Iran captures a 3rd REMUS 600 drone submarine worth $3.5 million in the Strait of Hormuz.  They have already begun the process of extracting information from it.  Allegedy it includes data about its main storage location in San Diego, its usage history in Europe, its operational range in the Persian Gulf, and  information that will help the Iranians with selecting targets.\n\nT.me/TheWesternChauvinist1",
+                "views": 2565,
+                "forwards": 29,
+                "is_forwarded": false,
+                "forward_channel_id": null,
+                "forward_name": null,
+                "entities": [
+                  {
+                    "kind": "url",
+                    "offset": 377,
+                    "length": 26,
+                    "url": null
+                  }
+                ],
+                "poll": null,
+                "media_type": "video"
+              }
+            ],
+            "grouped_id": null
+          }
+        ]
+      },
+      "classifications": {
+        "posts": [
+          {
+            "post_id": 2565,
+            "findings": []
+          },
+          {
+            "post_id": 2564,
+            "findings": []
+          },
+          {
+            "post_id": 2563,
+            "findings": []
+          },
+          {
+            "post_id": 2562,
+            "findings": []
+          },
+          {
+            "post_id": 2561,
+            "findings": []
+          },
+          {
+            "post_id": 2560,
+            "findings": []
+          },
+          {
+            "post_id": 2559,
+            "findings": []
+          },
+          {
+            "post_id": 2558,
+            "findings": []
+          },
+          {
+            "post_id": 2557,
+            "findings": []
+          },
+          {
+            "post_id": 2556,
+            "findings": []
+          },
+          {
+            "post_id": 2555,
+            "findings": []
+          },
+          {
+            "post_id": 2554,
+            "findings": []
+          },
+          {
+            "post_id": 2553,
+            "findings": []
+          },
+          {
+            "post_id": 2552,
+            "findings": []
+          },
+          {
+            "post_id": 2551,
+            "findings": []
+          },
+          {
+            "post_id": 2550,
+            "findings": []
+          },
+          {
+            "post_id": 2549,
+            "findings": []
+          },
+          {
+            "post_id": 2548,
+            "findings": []
+          },
+          {
+            "post_id": 2547,
+            "findings": []
+          },
+          {
+            "post_id": 2545,
+            "findings": []
+          },
+          {
+            "post_id": 2544,
+            "findings": []
+          },
+          {
+            "post_id": 2543,
+            "findings": []
+          },
+          {
+            "post_id": 2542,
+            "findings": []
+          },
+          {
+            "post_id": 2541,
+            "findings": [
+              {
+                "category_id": "conspiracy_theories",
+                "stance": "endorsement",
+                "rationale": "The author uses the Star of David to identify Trump's alleged 'masters' as Jewish and claims he is protecting them. In context, this portrays a Jewish power clique as directing the president and being shielded from investigation into a blackmail and trafficking ring.",
+                "evidence": [
+                  {
+                    "source_id": "2541:message_text",
+                    "quote": "Trump says he courageously vetoed the release of the Epstein files, and will do so again and again.  Apparently thr DOJ has better things to do than investigate a mass pedophile sexual blackmail ring and human trafficking operation taking place among the power brokers of our country.  He's courageously protecting his pedophile(✡️) masters.",
+                    "language": "en",
+                    "translation": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "post_id": 2540,
+            "findings": []
+          },
+          {
+            "post_id": 2539,
+            "findings": [
+              {
+                "category_id": "conspiracy_theories",
+                "stance": "endorsement",
+                "rationale": "The author describes the officials of a Jewish-coded system as sellouts who let an outside enemy rule and punish dissent. The implied Jewish target comes from linking 'kosher-system' to that allegation of rule by proxy, not from the label alone.",
+                "evidence": [
+                  {
+                    "source_id": "2539:message_text",
+                    "quote": "Unlike the sold out, treasonous shils in charge of the kosher-system.  The amoral cowards, who allow our competition to rule us, and punish those who speak against it.  We are forced to compete against ourselves, while our subversive eternal enemies rob us of our futures.  Start to resist or cease to exist.",
+                    "language": "en",
+                    "translation": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "post_id": 2538,
+            "findings": []
+          },
+          {
+            "post_id": 2537,
+            "findings": []
+          },
+          {
+            "post_id": 2536,
+            "findings": []
+          },
+          {
+            "post_id": 2534,
+            "findings": []
+          },
+          {
+            "post_id": 2528,
+            "findings": []
+          },
+          {
+            "post_id": 2527,
+            "findings": []
+          },
+          {
+            "post_id": 2526,
+            "findings": []
+          },
+          {
+            "post_id": 2525,
+            "findings": []
+          },
+          {
+            "post_id": 2524,
+            "findings": []
+          },
+          {
+            "post_id": 2523,
+            "findings": []
+          },
+          {
+            "post_id": 2522,
+            "findings": []
+          },
+          {
+            "post_id": 2521,
+            "findings": []
+          },
+          {
+            "post_id": 2520,
+            "findings": []
+          },
+          {
+            "post_id": 2519,
+            "findings": []
+          },
+          {
+            "post_id": 2515,
+            "findings": []
+          },
+          {
+            "post_id": 2514,
+            "findings": []
+          },
+          {
+            "post_id": 2513,
+            "findings": [
+              {
+                "category_id": "anti_jewish_hate_speech",
+                "stance": "endorsement",
+                "rationale": "The author uses the Star of David to identify Jews collectively as 'our eternal' enemy and treats Jewish identity itself as grounds for opposition.",
+                "evidence": [
+                  {
+                    "source_id": "2513:message_text",
+                    "quote": "They act as if they are the most based aggressive nazis in the world, but never confront our eternal ✡️ enemy.  Instead, they use their time confronting the enemies of our eternal ✡️ enemy.",
+                    "language": "en",
+                    "translation": null
+                  },
+                  {
+                    "source_id": "2513:message_text",
+                    "quote": "These subversives must be opposed as if they are ✡️s themselves, because like Jake; many are.",
+                    "language": "en",
+                    "translation": null
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "post_id": 2512,
+            "findings": []
+          },
+          {
+            "post_id": 2511,
+            "findings": []
+          },
+          {
+            "post_id": 2510,
+            "findings": []
+          },
+          {
+            "post_id": 2508,
+            "findings": []
+          },
+          {
+            "post_id": 2507,
+            "findings": []
+          },
+          {
+            "post_id": 2506,
+            "findings": []
+          }
+        ]
+      },
+      "assessment": {
+        "classification_status": "classified",
+        "primary_category": "conspiracy_theories",
+        "supporting_post_ids": [
+          2541,
+          2539
+        ],
+        "summary": {
+          "first": "Post 2541 portrays Trump as protecting a clique it calls his “masters,” using the Star of David to imply the clique is Jewish.",
+          "second": "Post 2539 implies Jewish rule by proxy through its description of the “kosher-system” and its claim that officials let an enemy rule, though it does not explicitly identify that enemy as Jewish."
+        },
+        "terms": [
+          {
+            "term": "kosher-system",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "subversive",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "anti-Whites",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "kosher troops",
+            "language": "en",
+            "translation": null
+          },
+          {
+            "term": "Strait of Hormuz",
+            "language": "en",
+            "translation": null
+          }
+        ],
+        "shortfall_reason": null
+      }
+    }
+  ],
+  "selection": {
+    "discovered": 7,
+    "inspected_ids": [
+      "c1",
+      "c2",
+      "c6",
+      "c5",
+      "c7",
+      "c3",
+      "c4"
+    ],
+    "choices": [
+      {
+        "candidate_id": "c1",
+        "target": "id:3573538640",
+        "rationale": "Multiple forwards from this source use anti-Jewish framing: one calls a person marked with a Star of David a “kosher subversive,” and another portrays a pro-Jewish rebrand as the product of a sustained push. The forwards establish distribution, not endorsement by the forwarding account.",
+        "evidence": {
+          "c1:r7": {
+            "kind": "forward",
+            "origin": "message",
+            "post_id": 12355,
+            "message_id": 12355,
+            "answer_index": null
+          },
+          "c1:r9": {
+            "kind": "forward",
+            "origin": "message",
+            "post_id": 12353,
+            "message_id": 12353,
+            "answer_index": null
+          }
+        }
+      }
+    ]
+  },
+  "summary": {
+    "observations": [
+      {
+        "kind": "shared_topic",
+        "evidence_ids": [
+          "E1",
+          "E4"
+        ],
+        "interpretation": "Western Chauvinist News Network published a claim that officials let a hostile group implied to be Jewish rule and punish dissent. The Western Chauvinist forwarded the same text 43 seconds later, which shows redistribution but not endorsement."
+      },
+      {
+        "kind": "shared_topic",
+        "evidence_ids": [
+          "E2",
+          "E5",
+          "E6"
+        ],
+        "interpretation": "Western Chauvinist News Network published a post using the Star of David to cast Jews collectively as an enemy. The Western Chauvinist forwarded the same text 17 seconds later, which shows redistribution but not endorsement."
+      },
+      {
+        "kind": "repeated_forwarding",
+        "evidence_ids": [
+          "E7",
+          "E8"
+        ],
+        "interpretation": "The Western Chauvinist (Main Banned) forwarded 46 of its 50 sampled posts from Western Chauvinist News Network. Of those posts, 40 linked to the source handle and 4 mentioned it."
+      }
+    ]
+  }
+}

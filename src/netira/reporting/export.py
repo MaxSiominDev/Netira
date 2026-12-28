@@ -36,6 +36,37 @@ class ExportResult:
     translation_budget_blocked: bool = False
 
 
+def _forwarding_text(
+    data: Record, evidence_id: str, translations: dict[str, str] | None = None
+) -> str:
+    ref = data["evidence"][evidence_id]
+    channel, source = ref["channel_id"], ref["target_channel_id"]
+    pair = next(
+        p
+        for p in data["forwarding"]
+        if p["channel_id"] == channel and p["target_channel_id"] == source
+    )
+    names = {c["channel_id"]: c["title"] for c in data["channels"]}
+    posts, total = pair["posts"], pair["total"]
+    links, mentions = pair["links"], pair["mentions"]
+    if translations is None:
+        text = f"{names[channel]} forwarded {posts} of its {total} sampled posts from {names[source]}."
+        if links or mentions:
+            text += f" Of those posts, {links} linked to the source handle and {mentions} mentioned it."
+        return text
+
+    text = (
+        f"{names[channel]} · {posts}/{total} {translations['posts']} · "
+        f"{translations['Forwarded from']} {names[source]}"
+    )
+    if links or mentions:
+        text += (
+            f" · {translations['Among these forwards']} · {links} {translations['with links']}"
+            f" · {mentions} {translations['with mentions']}"
+        )
+    return text
+
+
 def _observations(data: Record, summary: Summary) -> list[Record]:
     # The allegation and the author's response can be separate quotes in one finding.
     groups = {
@@ -51,17 +82,23 @@ def _observations(data: Record, summary: Summary) -> list[Record]:
         for key in item.evidence_ids:
             if key not in ids:
                 ids.update(dict.fromkeys(groups.get(key, [key])))
-        records.append({**item.model_dump(mode="json"), "evidence_ids": list(ids)})
+        record = item.model_dump(mode="json")
+        record["evidence_ids"] = list(ids)
+        if item.kind == "repeated_forwarding":
+            record["interpretation"] = _forwarding_text(data, item.evidence_ids[0])
+        records.append(record)
     return records
 
 
 def _strings(data: Record) -> Iterator[str]:
     yield from html.LABELS
     yield from markdown.LABELS
+    yield from data["run"].get("demo", {}).values()
     for category in data["taxonomy"]["categories"]:
         yield category["name"]
     for item in data["observations"]:
-        yield item["interpretation"]
+        if item["kind"] != "repeated_forwarding":
+            yield item["interpretation"]
     for candidate in data["discovery"]:
         if candidate["rationale"]:
             yield candidate["rationale"]
@@ -176,6 +213,7 @@ async def export_run(
     language: str,
     *,
     client_factory: ClientFactory = open_client,
+    offline_translations: dict[str, str] | None = None,
 ) -> ExportResult:
     language = Settings.normalize_language(language)
     run = store.get_run(run_id)
@@ -206,6 +244,15 @@ async def export_run(
     translation_budget_blocked = False
     if language != "en" and run.status == RunStatus.FAILED:
         errors.append("Translation unavailable for a failed investigation")
+    elif language != "en" and data["run"]["mode"] == "demo_offline":
+        saved = offline_translations or {}
+        texts = dict.fromkeys(_strings(data))
+        if language != "he":
+            errors.append("The offline demo supports English and Hebrew only.")
+        elif not all(saved.get(text, "").strip() for text in texts):
+            errors.append("The offline Hebrew translation is missing or incomplete.")
+        else:
+            translated = {text: saved[text] for text in texts}
     elif language != "en":
         fields = {f"f{i}": v for i, v in enumerate(dict.fromkeys(_strings(data)), 1)}
         try:
@@ -229,6 +276,13 @@ async def export_run(
             translated = {text: values[key] for key, text in fields.items()}
         run = store.get_run(run_id)
         data["run"]["llm_requests_used"] = run.llm_requests_used
+
+    if translated:
+        for item in data["observations"]:
+            if item["kind"] == "repeated_forwarding":
+                translated[item["interpretation"]] = _forwarding_text(
+                    data, item["evidence_ids"][0], translated
+                )
 
     if run.llm_requests_used >= run.llm_request_limit:
         model_issues = [

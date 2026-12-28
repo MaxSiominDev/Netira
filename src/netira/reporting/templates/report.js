@@ -729,7 +729,12 @@ if (handle && handle.toLowerCase() !== seed.toLowerCase()) {
 $("#source").append(" · ", el("bdi", "", "ID " + source.channel_id));
 $("#dates").textContent = published(channels.flatMap(c => c.posts));
 $("#status").classList.add(run.status);
-$("#status").textContent = label(run.mode) + " · " + label(run.status);
+const mode = run.demo ? t(run.demo.mode) : label(run.mode);
+$("#status").textContent = mode + " · " + label(run.status);
+if (run.demo) {
+    const {source, selection, analysis} = run.demo;
+    $("#source").before(el("div", "sub", [source, selection, analysis].map(t).join(" · ")));
+}
 $("#coverage").textContent = [taxonomy.name, run.model, t("Collected") + " · " + collected,
     t("Analyzed posts") + " " + (posts.length ? analyzed.length + "/" + posts.length : "0")].join(" · ");
 

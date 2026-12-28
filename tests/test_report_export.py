@@ -25,8 +25,10 @@ from netira.domain import (
     RunStatus,
 )
 from netira.reporting import export
-from netira.reporting.dataset import _Evidence, _terms
-from netira.reporting.markdown import render_markdown
+from netira.reporting.comparison import forwarding_counts
+from netira.reporting.dataset import Record, _Evidence, _terms
+from netira.reporting.markdown import LABELS, render_markdown
+from netira.reporting.synthesis import Observation, Summary
 from netira.storage import RunStore, open_store, run_store
 from netira.taxonomy import Category, Taxonomy
 from netira.telegram.collector import TelegramCollector
@@ -98,8 +100,11 @@ def _profile(endorsement: bool) -> str:
 
 class Model:
     model = "test"
+    translation_prefix = "תרגום "
 
-    def __init__(self, *, endorsement_batch: str | None = None) -> None:
+    def __init__(
+        self, *, endorsement_batch: str | None = None, synthesis: str | None = None
+    ) -> None:
         self.turns: Iterator[str | ToolCall] = iter(
             [
                 ToolCall(
@@ -114,7 +119,8 @@ class Model:
                 ToolCall("read", "get_posts", "{}"),
                 endorsement_batch or _batch("endorsement"),
                 _profile(True),
-                '{"observations":[{"kind":"shared_topic","evidence_ids":["E1","E3"],"interpretation":"Two posts mention Station 7."}]}',
+                synthesis
+                or '{"observations":[{"kind":"shared_topic","evidence_ids":["E1","E3"],"interpretation":"Two posts mention Station 7."}]}',
             ]
         )
         self.calls = 0
@@ -132,7 +138,8 @@ class Model:
                 json.dumps(
                     {
                         "fields": [
-                            {"id": k, "text": "תרגום " + v} for k, v in fields.items()
+                            {"id": k, "text": self.translation_prefix + v}
+                            for k, v in fields.items()
                         ]
                     }
                 )
@@ -264,7 +271,7 @@ def test_reports_match_the_saved_evidence(store: RunStore, tmp_path: Path) -> No
         assert translated.archived_directory is None
         translated_path = result.directory / "report.he.md"
         text = translated_path.read_text(encoding="utf-8")
-        assert "תרגום" in text and '"Station 7"' in text
+        assert model.translation_prefix in text and '"Station 7"' in text
         translated_path.unlink()
         assert (result.directory / "report.md").read_bytes() == original
     assert model.calls == run.llm_requests_used + 1
@@ -582,6 +589,139 @@ def test_last_translation_request_updates_partial_report_before_publication(
     assert all(
         (second.directory / name).read_bytes() == body for name, body in files.items()
     )
+
+
+def test_forwarding_observation_counts_album_posts_for_the_cited_source() -> None:
+    channels: list[Record] = [
+        {
+            "channel_id": 11,
+            "title": "Relay",
+            "posts": [{"findings": []} for _ in range(50)],
+        },
+        {"channel_id": 22, "title": "North Gate", "posts": []},
+        {"channel_id": 33, "title": "West", "posts": []},
+    ]
+    evidence: dict[str, Record] = {}
+    # Five two-message albums, 41 singles and four posts from a second source
+    for msg in range(1, 56):
+        evidence[f"E{msg}"] = {
+            "kind": "forward",
+            "channel_id": 11,
+            "target_channel_id": 22 if msg <= 51 else 33,
+            "message_id": msg,
+            "post_id": (msg + 1) // 2 if msg <= 10 else msg - 5,
+        }
+    evidence["E56"] = {**evidence["E1"], "kind": "link"}
+    evidence["E57"] = {**evidence["E2"], "kind": "mention"}
+    data = {
+        "channels": channels,
+        "evidence": evidence,
+        "forwarding": forwarding_counts(channels, evidence),
+    }
+    summary = Summary(
+        status="completed",
+        observations=(
+            Observation(
+                kind="repeated_forwarding",
+                evidence_ids=("E52", "E53"),
+                interpretation="Wrong source.",
+            ),
+            Observation(
+                kind="repeated_forwarding",
+                evidence_ids=("E2", "E5"),
+                interpretation="50 forwards across 46 posts.",
+            ),
+        ),
+    )
+    other, main = export._observations(data, summary)
+    assert (
+        other["interpretation"]
+        == "Relay forwarded 4 of its 50 sampled posts from West."
+    )
+    assert main["interpretation"] == (
+        "Relay forwarded 46 of its 50 sampled posts from North Gate. "
+        "Of those posts, 1 linked to the source handle and 1 mentioned it."
+    )
+    assert main["evidence_ids"] == ["E2", "E5"]
+    labels = {key: key for key in LABELS}
+    assert export._forwarding_text(data, "E2", labels).endswith(
+        "Among these forwards · 1 with links · 1 with mentions"
+    )
+
+
+def test_forwarding_counts_survive_export_and_translation(
+    store: RunStore, tmp_path: Path
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model(
+        synthesis='{"observations":[{"kind":"repeated_forwarding","evidence_ids":["E5","E6"],"interpretation":"Incorrect count of 99."}]}'
+    )
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    assert run.status == RunStatus.COMPLETED
+    result = asyncio.run(export.export_run(store, run.id, settings, "en"))
+    assert not result.errors
+    assert model.calls == run.llm_requests_used
+    expected = "Relay forwarded 2 of its 3 sampled posts from North Gate."
+    for path in result.files:
+        text = path.read_text(encoding="utf-8")
+        assert expected in text
+        assert "Incorrect count" not in text
+    translated = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    assert not translated.errors and translated.archived_directory is None
+    prefix = model.translation_prefix
+    for suffix in ("md", "html"):
+        text = (result.directory / f"report.he.{suffix}").read_text(encoding="utf-8")
+        assert f"Relay · 2/3 {prefix}posts · {prefix}Forwarded from North Gate" in text
+
+
+def test_offline_demo_translates_only_from_complete_local_fields(
+    store: RunStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model(
+        synthesis='{"observations":[{"kind":"repeated_forwarding","evidence_ids":["E5","E6"],"interpretation":"Repeated forwarding."}]}'
+    )
+    run = asyncio.run(
+        _pipeline(store, settings, model).run("@relay", demo_mode="demo_offline")
+    )
+    monkeypatch.setattr(export, "translate", AsyncMock(side_effect=AssertionError))
+
+    def render(fields: dict[str, str] | None) -> export.ExportResult:
+        return asyncio.run(
+            export.export_run(
+                store,
+                run.id,
+                settings,
+                "he",
+                offline_translations=fields,
+            )
+        )
+
+    result = render(None)
+    assert result.errors and "Hebrew" in result.errors[0]
+    assert {p.name for p in result.files} == {
+        "dataset.json",
+        "report.md",
+        "report.html",
+    }
+    data = json.loads((result.directory / "dataset.json").read_bytes())
+    assert all(item["url"] is None for item in data["evidence"].values())
+    assert data["observations"][0]["evidence_ids"] == ["E5", "E6"]
+    fields = {text: f"Local {text}" for text in export._strings(data)}
+    fields["Private note"] = "Do not export"
+    assert render({**fields, "Fixed channel selection": " "}).errors
+    result = render(fields)
+    assert not result.errors
+    assert store.get_run(run.id).llm_requests_used == run.llm_requests_used
+    report = (result.directory / "report.he.md").read_text(encoding="utf-8")
+    assert "Local Analyzed posts 4/5" in report
+    for suffix in ("md", "html"):
+        text = (result.directory / f"report.he.{suffix}").read_text(encoding="utf-8")
+        assert "Local Offline demo" in text and "Local Fixed channel selection" in text
+        assert "Relay · 2/3 Local posts · Local Forwarded from North Gate" in text
+        assert "Do not export" not in text
 
 
 def test_summary_includes_the_stance_quote_from_the_same_finding(
