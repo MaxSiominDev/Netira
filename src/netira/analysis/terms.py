@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 from unicodedata import category, name, normalize
 
@@ -26,6 +27,32 @@ class TermMatches(BaseModel):
 
 def normalized(text: str) -> str:
     return " ".join(normalize("NFC", text.casefold()).split())
+
+
+_STOP_WORDS = {
+    tag: frozenset(words.split())
+    for tag, words in {
+        "en": "a an the and or but of to for with from in on at by as is are was were be been this that these those it its i he she we they you my our their",
+        "ru": "и или но а в во на из к ко по за с со от у о об для при что как я мы он она они их это этот эта эти этом этой этого все всех",
+        "he": "של את על עם אל מן או גם כי זה זו הזה הזאת הוא היא הם הן אני אנחנו",
+        "ar": "و أو في من إلى على عن مع أن إن هذا هذه ذلك تلك هو هي هم أنا نحن",
+    }.items()
+}
+_MIXED_STOP_WORDS = frozenset().union(*_STOP_WORDS.values())
+_LANGUAGE_ALIASES = {"eng": "en", "rus": "ru", "heb": "he", "ara": "ar"}
+
+
+def informative_term(term: str, language: str) -> bool:
+    tag = language.partition("-")[0].lower()
+    tag = _LANGUAGE_ALIASES.get(tag, tag)
+    stop_words = (
+        _MIXED_STOP_WORDS if tag in {"mul", "und"} else _STOP_WORDS.get(tag, ())
+    )
+    # Keep phrases like "Strait of Hormuz" even when some words are common
+    # Vowel marks can split a Hebrew or Arabic word in a regex word match
+    text = "".join(c for c in normalized(term) if not category(c).startswith("M"))
+    words = re.findall(r"[^\W_]+", text)
+    return not words or any(word not in stop_words for word in words)
 
 
 def _continuous(char: str) -> bool:

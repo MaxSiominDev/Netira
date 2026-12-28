@@ -318,9 +318,9 @@ def test_live_demo_keeps_selection_local_and_uses_provider_for_analysis(
     assert tasks.count("Assessment") == 2
     assert tasks.count("Observations") == 1
     assert "Translation" in tasks
-    assert "Translated Provider assessment." in (directory / "report.fr.md").read_text(
-        encoding="utf-8"
-    )
+    translated = (directory / "report.fr.md").read_text(encoding="utf-8")
+    assert "Translated The analysis found no evidence" in translated
+    assert "Provider assessment." not in translated
 
 
 def test_invalid_saved_summary_is_not_a_credentials_error(sample: Record) -> None:

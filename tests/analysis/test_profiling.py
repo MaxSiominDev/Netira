@@ -12,7 +12,7 @@ from netira.ai.errors import ModelError
 from netira.ai.executor import LLMRequestExecutor
 from netira.analysis.classification import BatchResult, classify
 from netira.analysis.profile import ChannelProfile, profile
-from netira.analysis.terms import TermIndex
+from netira.analysis.terms import TermIndex, informative_term
 from netira.domain import (
     MessageEntity,
     MessageSnapshot,
@@ -605,6 +605,10 @@ def test_multi_stance_distinct_counts_and_review_flags(agent: Agent) -> None:
         assessment(terms=[term("post")] * 6),
         assessment(shortfall_reason=None),
         assessment(primary_category="unknown"),
+        assessment(primary_category="unrelated_neutral"),
+        assessment(
+            classification_status="unrelated", primary_category="classic_tropes"
+        ),
         assessment(supporting_post_ids=[99]),
         assessment(summary={"first": "One.", "second": " "}),
     ],
@@ -802,3 +806,97 @@ def test_one_qualifying_post_precludes_neutral_assessment(
     assert saved.classification_status == "insufficient_evidence"
     assert saved.needs_review
     assert len(client.requests) == 2
+
+
+@pytest.mark.parametrize(
+    ("taxonomy", "fallback"), [(FOA, "unrelated_neutral"), (ELECTION, None)]
+)
+def test_complete_sample_without_findings_is_neutral(
+    agent: Agent, taxonomy: Taxonomy, fallback: str | None
+) -> None:
+    posts = (post(1, "Local news"), post(2, " "), post(3, "Local elections"))
+    result = BatchResult.model_validate_json(batch((1, []), (3, [])))
+    client = Script(
+        assessment(terms=[term("local")], shortfall_reason="Only one match.")
+    )
+    saved = asyncio.run(profile(agent, client, uuid4(), taxonomy, posts, (result,)))
+
+    assert saved.posts_analyzed == 2 and saved.posts_without_text == 1
+    assert saved.classification_status == "unrelated"
+    assert saved.primary_category == fallback
+    assert not saved.needs_review and not saved.supporting_post_ids
+    assert saved.summary is not None
+    assert "no evidence" in saved.summary.first
+    assert "sample" in saved.summary.second
+    assert saved.terms[0].post_ids == (1, 3)
+    assert saved.shortfall_reason == "Only one match."
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "keep"),
+    [
+        ("the", "en", False),
+        ("the", "eng", False),
+        ("всех", "rus", False),
+        ("שֶׁל", "heb", False),
+        ("فِي", "ara", False),
+        ("FOR", "en-US", False),
+        ("for the", "en", False),
+        ("этом", "ru", False),
+        ("всех", "ru-RU", False),
+        ("Я", "und", False),
+        ("I", "mul", False),
+        ("של", "he", False),
+        ("في", "ar", False),
+        ("Strait of Hormuz", "en", True),
+        ("AI", "en", True),
+        ("US", "en", True),
+        ("על הסף", "he", True),
+        ("在", "zh", True),
+        ("die", "en", True),
+        ("or", "fr", True),
+    ],
+)
+def test_informative_term(text: str, language: str, keep: bool) -> None:
+    assert informative_term(text, language) is keep
+
+
+@pytest.mark.parametrize(
+    "retained", [[], ["Strait of Hormuz"], ["Strait of Hormuz", "AI", "news"]]
+)
+def test_filtered_vocabulary_reports_shortfall_only_below_three_terms(
+    agent: Agent, retained: list[str]
+) -> None:
+    text = "News for the Strait of Hormuz and AI"
+    posts = (post(1, text), post(2, text))
+    result = BatchResult.model_validate_json(batch((1, []), (2, [])))
+    words = ["the", "for", *retained] if retained else ["the", "for", "and"]
+    client = Script(
+        assessment(terms=[term(word) for word in words], shortfall_reason=None)
+    )
+    saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
+
+    assert [t.term for t in saved.terms] == retained
+    assert all(t.count == 2 for t in saved.terms)
+    assert bool(saved.shortfall_reason) == (len(retained) < 3)
+    assert TermIndex(posts).match("the").count == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "primary"),
+    [
+        ("unrelated", "unrelated_neutral"),
+        ("insufficient_evidence", "insufficient_evidence"),
+    ],
+)
+def test_explicit_fallback_is_resolved_against_final_status(
+    agent: Agent, status: str, primary: str
+) -> None:
+    result = BatchResult.model_validate_json(batch((1, [])))
+    client = Script(assessment(classification_status=status, primary_category=primary))
+    saved = asyncio.run(
+        profile(agent, client, uuid4(), FOA, (post(1, "News"),), (result,))
+    )
+    assert saved.classification_status == "unrelated"
+    assert saved.primary_category == "unrelated_neutral"
+    assert len(client.requests) == 1

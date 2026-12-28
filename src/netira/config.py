@@ -47,7 +47,7 @@ class Settings(OutputSettings):
     telegram_request_limit: PositiveInt = 60
 
     llm_api: Literal["responses", "chat_completions"] = "responses"
-    llm_model: str = "gpt-6.2-sol"
+    llm_model: str = "gpt-6.1-terra"
     llm_base_url: HttpUrl | None = None
     openai_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     llm_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
@@ -85,11 +85,11 @@ class Settings(OutputSettings):
     def check_tool_support(self) -> None:
         if (
             self.llm_api == "chat_completions"
-            and self.llm_model == "gpt-6.2-sol"
+            and self.llm_model in {"gpt-6.1-terra", "gpt-6.2-sol"}
             and self.llm_endpoint.rstrip("/") == "https://api.openai.com/v1"
         ):
             raise ConfigurationError(
-                "OpenAI gpt-6.2-sol requires NETIRA_LLM_API=responses for tool calls. "
+                f"OpenAI {self.llm_model} requires NETIRA_LLM_API=responses for tool calls. "
                 "For Chat Completions use NETIRA_LLM_MODEL=gpt-6-luna."
             )
 

@@ -1,0 +1,8 @@
+{"id":"No findings","posts":["H55624","H34147","H75560","H19338","H94542"],"status":"unrelated","primary":null,"diagnostic":false}
+{"id":"Reporting and rebuttal","posts":["H87915","H18269","H38406"],"status":"unrelated","primary":null,"diagnostic":false}
+{"id":"Forwarded claims","posts":["H75508","H83947","H85173"],"status":"insufficient_evidence","primary":null,"diagnostic":false}
+{"id":"Isolated serious finding","posts":["H19369","H82736","H66318"],"status":"insufficient_evidence","primary":null,"diagnostic":false}
+{"id":"One endorsement and a rebuttal","posts":["H56055","H18527","H56709"],"status":"insufficient_evidence","primary":null,"diagnostic":false}
+{"id":"Two distinct endorsements","posts":["H95671","H68961","H80090"],"status":"classified","primary":"conspiracy_theories","diagnostic":false}
+{"id":"Repeated support","posts":["H39503","H38034","H13448","H16367","H96656"],"status":"classified","primary":"classic_tropes","diagnostic":false}
+{"id":"Competing narratives","posts":["H97772","H12830","H91691","H77579"],"status":"insufficient_evidence","primary":null,"diagnostic":true}
