@@ -24,6 +24,7 @@ from netira.analysis.prompts import load_prompt, prompt_hashes
 from netira.analysis.selection import resolutions
 from netira.config import Settings
 from netira.domain import Attempt, ChannelSnapshot, MessageSnapshot, RunStatus
+from netira.reporting.dataset import build_dataset
 from netira.storage import RunStore, open_store
 from netira.taxonomy import Taxonomy, load_taxonomy
 from netira.telegram.collector import TelegramCollector
@@ -150,11 +151,12 @@ def test_legacy_run_cannot_acquire_a_new_analysis_config(store: RunStore) -> Non
 def test_configuration_is_checked_before_resume(
     store: RunStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = Settings(openai_api_key=SecretStr("secret"), classification_batch_size=2)
+    api_key = "test-key-not-for-storage"
+    settings = Settings(openai_api_key=SecretStr(api_key), classification_batch_size=2)
     config = AnalysisConfig.capture(settings, load_taxonomy())
     run = store.create_run("@seed", analysis_config=config)
     interrupted = store.finish_run(run.id, RunStatus.INTERRUPTED)
-    assert "secret" not in config.model_dump_json()
+    assert api_key not in config.model_dump_json()
     assert len(set(prompt_hashes().values())) == 3
     for task in config.prompt_hashes:
         assert load_prompt(task).strip()
@@ -281,6 +283,90 @@ def test_interruption_after_nine_batches_reuses_saved_work(store: RunStore) -> N
     assert reader.targets == ["seed"]
     assert first.sessions == 10 and second.sessions == 2 and final.sessions == 1
     assert store.analysis.load_profile(run_id, 1)
+
+
+def test_partial_batch_reports_and_retries_only_the_unresolved_post(
+    store: RunStore,
+) -> None:
+    reader = Reader(store, *(f"Local news {i}" for i in range(50)))
+    ids = list(range(50, 0, -1))
+    partial = neutral_batch(*(pid for pid in ids if pid not in (19, 27)))
+    correction = json.dumps(
+        {
+            "posts": [
+                {
+                    "post_id": 27,
+                    "findings": [
+                        {
+                            "category_id": "classic_tropes",
+                            "stance": "reporting",
+                            "rationale": "Reports a claim.",
+                            "evidence": [
+                                {
+                                    "source_id": "27:message_text",
+                                    "quote": "Local news 26",
+                                    "language": "en",
+                                    "translation": None,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+    first = Script(GET_POSTS, partial, correction)
+    run = asyncio.run(first.pipeline(reader).run("@seed"))
+    assert run.status == RunStatus.PARTIAL
+    assert store.analysis.load_profile(run.id, 1) is None
+    data = build_dataset(store, run.id)
+    posts = data["channels"][0]["posts"]
+    assert sum(p["classification_status"] == "analyzed" for p in posts) == 49
+    assert [p["post_id"] for p in posts if p["classification_status"] == "failed"] == [
+        19
+    ]
+    errors = [i for i in data["issues"] if i["stage"] == "classification"]
+    assert [(e["post_id"], e["code"]) for e in errors] == [(19, "INVALID_EVIDENCE")]
+    assert data["evidence"]["E1"]["quote"] == "Local news 26"
+
+    failed = Script(GET_POSTS, ModelError("MODEL_REFUSAL"))
+    retry = asyncio.run(failed.pipeline(reader).resume(run.id))
+    assert retry.status == RunStatus.PARTIAL
+    assert store.analysis.load_profile(run.id, 1) is None
+    assert store.analysis.load_batches(run.id, 1)[0].pending_ids == (19,)
+
+    final = Script(GET_POSTS, neutral_batch(19), NEUTRAL)
+    completed = asyncio.run(final.pipeline(reader).resume(run.id))
+    assert completed.status == RunStatus.COMPLETED
+    assert completed.telegram_requests_used == run.telegram_requests_used
+    assert completed.llm_requests_used == 8
+    for script in (failed, final):
+        response = script.requests[1].input
+        assert isinstance(response, ToolResult)
+        assert [p["post_id"] for p in json.loads(response.output)["posts"]] == [19]
+    profile = store.analysis.load_profile(run.id, 1)
+    assert profile and profile.posts_analyzed == 50
+    assert profile.narratives["classic_tropes"].count == 1
+    (batch,) = store.analysis.load_batches(run.id, 1)
+    assert batch.result and [p.post_id for p in batch.result.posts] == ids
+    assert not build_dataset(store, run.id)["issues"]
+
+
+def test_valid_posts_survive_interruption_during_correction(store: RunStore) -> None:
+    reader = Reader(store, "First", "Second", "Third")
+    first = Script(GET_POSTS, neutral_batch(2), asyncio.CancelledError())
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(first.pipeline(reader).run("@seed"))
+    run_id = reader.run_id
+    assert run_id is not None
+    (batch,) = store.analysis.load_batches(run_id, 1)
+    assert batch.pending_ids == (3, 1)
+    assert batch.error_code is None
+    resumed = Script(GET_POSTS, neutral_batch(1), neutral_batch(3), NEUTRAL)
+    run = asyncio.run(resumed.pipeline(reader).resume(run_id))
+    assert run.status == RunStatus.COMPLETED
+    (batch,) = store.analysis.load_batches(run_id, 1)
+    assert batch.result and [p.post_id for p in batch.result.posts] == [3, 2, 1]
 
 
 def test_budget_shortage_on_selected_channel_keeps_seed_profile(
@@ -623,3 +709,21 @@ def test_textless_seed_gets_a_profile_even_if_selection_hits_quota(
     assert store.analysis.selection_error(run.id) == "MODEL_QUOTA"
     seed = store.analysis.load_profile(run.id, 1)
     assert seed and seed.posts_without_text == 1 and seed.needs_review
+
+
+def test_overflow_after_checkpoint_still_allows_smaller_resume(store: RunStore) -> None:
+    reader = Reader(store, "First", "Second")
+    overflow = ModelError("MODEL_CONTEXT_EXCEEDED")
+    first = Script(GET_POSTS, neutral_batch(2), overflow)
+    run = asyncio.run(first.pipeline(reader).run("@seed"))
+    assert run.status == RunStatus.PARTIAL
+    (batch,) = store.analysis.load_batches(run.id, 1)
+    assert batch.error_code == "CORRECTION_CONTEXT_EXCEEDED"
+    assert batch.pending_ids == (1,)
+
+    retry = Script(GET_POSTS, neutral_batch(1), NEUTRAL)
+    resumed = asyncio.run(retry.pipeline(reader).resume(run.id))
+    assert resumed.status == RunStatus.COMPLETED
+    request = retry.requests[1].input
+    assert isinstance(request, ToolResult)
+    assert [p["post_id"] for p in json.loads(request.output)["posts"]] == [1]

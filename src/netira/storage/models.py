@@ -248,3 +248,25 @@ class EvidenceRow(Base):
     quote: Mapped[str]
     language: Mapped[str]
     translation: Mapped[str | None]
+
+
+class SynthesisRow(Base):
+    __tablename__ = "report_synthesis"
+
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("runs.id"), primary_key=True)
+    input_hash: Mapped[str]
+    status: Mapped[StepStatus]
+    error_code: Mapped[str | None]
+    observations: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSON(none_as_null=True)
+    )
+    bindings: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class TranslationRow(Base):
+    __tablename__ = "report_translations"
+
+    run_id: Mapped[UUID] = mapped_column(ForeignKey("runs.id"), primary_key=True)
+    language: Mapped[str] = mapped_column(primary_key=True)
+    input_hash: Mapped[str] = mapped_column(primary_key=True)
+    fields: Mapped[dict[str, str]] = mapped_column(JSON)

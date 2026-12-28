@@ -28,11 +28,24 @@ from .models import (
 )
 from .run_store import RunStore, _get_run, _running, _snapshot, _target
 
+_BATCH_POSTS = (
+    selectinload(BatchRow.posts)
+    .selectinload(ClassificationRow.findings)
+    .selectinload(FindingRow.evidence)
+)
+
 
 class PlannedBatch(NamedTuple):
     post_ids: tuple[int, ...]
     result: BatchResult | None
     error_code: str | None
+
+    @property
+    def pending_ids(self) -> tuple[int, ...]:
+        if self.result is None:
+            return self.post_ids
+        saved = {post.post_id for post in self.result.posts}
+        return tuple(pid for pid in self.post_ids if pid not in saved)
 
 
 def _snapshot_id(session: Session, run_id: UUID, channel_id: int) -> int:
@@ -60,11 +73,13 @@ def _fail(row: SelectionRow | BatchRow | ProfileRow, code: str) -> None:
     row.error_code = code
 
 
-def _post_rows(result: BatchResult) -> list[ClassificationRow]:
+def _post_rows(
+    result: BatchResult, positions: dict[int, int]
+) -> list[ClassificationRow]:
     return [
         ClassificationRow(
             post_id=post.post_id,
-            position=index,
+            position=positions[post.post_id],
             findings=[
                 FindingRow(
                     category_id=finding.category_id,
@@ -77,7 +92,8 @@ def _post_rows(result: BatchResult) -> list[ClassificationRow]:
                 for finding in post.findings
             ],
         )
-        for index, post in enumerate(result.posts)
+        for post in result.posts
+        if post.post_id in positions
     ]
 
 
@@ -86,17 +102,13 @@ def _load_batches(session: Session, snapshot_id: int) -> tuple[PlannedBatch, ...
         select(BatchRow)
         .filter_by(channel_snapshot_id=snapshot_id)
         .order_by(BatchRow.number)
-        .options(
-            selectinload(BatchRow.posts)
-            .selectinload(ClassificationRow.findings)
-            .selectinload(FindingRow.evidence)
-        )
+        .options(_BATCH_POSTS)
     ).all()
     return tuple(
         PlannedBatch(
             tuple(row.post_ids),
             BatchResult.model_validate(row, from_attributes=True)
-            if row.status == StepStatus.COMPLETED
+            if row.posts
             else None,
             row.error_code,
         )
@@ -114,12 +126,16 @@ class AnalysisStore:
             row = session.get(AnalysisConfigRow, run_id)
             return AnalysisConfig.model_validate(row.config) if row else None
 
-    def load_selection(self, run_id: UUID) -> Selection | None:
+    def load_selection(
+        self, run_id: UUID, *, include_progress: bool = False
+    ) -> Selection | None:
         with self._transaction() as session:
             row = session.get(SelectionRow, run_id)
-            if row is None or row.status != StepStatus.COMPLETED:
+            if row is None or (
+                row.status != StepStatus.COMPLETED and not include_progress
+            ):
                 return None
-            return Selection.model_validate(row.result)
+            return Selection.model_validate(row.result) if row.result else None
 
     def selection_error(self, run_id: UUID) -> str | None:
         with self._transaction() as session:
@@ -202,19 +218,43 @@ class AnalysisStore:
             return _load_batches(session, _snapshot_id(session, run_id, channel_id))
 
     def save_batch(
-        self, run_id: UUID, channel_id: int, number: int, result: BatchResult
-    ) -> None:
+        self,
+        run_id: UUID,
+        channel_id: int,
+        number: int,
+        result: BatchResult,
+        *,
+        partial: bool = False,
+    ) -> BatchResult:
         with self._transaction() as session:
             _running(session, run_id)
             key = (_snapshot_id(session, run_id, channel_id), number)
-            row = _writable(session.get(BatchRow, key))
-            if sorted(post.post_id for post in result.posts) != sorted(row.post_ids):
+            row = _writable(session.get(BatchRow, key, options=[_BATCH_POSTS]))
+            saved = BatchResult.model_validate(row, from_attributes=True)
+            posts = {post.post_id: post for post in saved.posts}
+            positions = {
+                pid: i for i, pid in enumerate(row.post_ids) if pid not in posts
+            }
+            incoming = {post.post_id: post for post in result.posts}
+            unexpected = incoming.keys() - set(row.post_ids)
+            if unexpected or len(incoming) != len(result.posts):
+                raise StateError("Unexpected or duplicate post in classification")
+            for pid in posts.keys() & incoming.keys():
+                if posts[pid] != incoming[pid]:
+                    raise StateError("Cannot replace a validated classification")
+            posts.update(incoming)
+            if partial and len(posts) == len(row.post_ids):
+                raise StateError("A partial classification must have pending posts")
+            if not partial and len(posts) != len(row.post_ids):
                 raise StateError(
                     "Classification must cover the planned posts exactly once"
                 )
-            row.posts = _post_rows(result)
-            row.status = StepStatus.COMPLETED
+            row.posts.extend(_post_rows(result, positions))
+            row.status = StepStatus.PENDING if partial else StepStatus.COMPLETED
             row.error_code = None
+            return BatchResult(
+                posts=tuple(posts[i] for i in row.post_ids if i in posts)
+            )
 
     def fail_batch(self, run_id: UUID, channel_id: int, number: int, code: str) -> None:
         with self._transaction() as session:

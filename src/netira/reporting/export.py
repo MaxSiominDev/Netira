@@ -1,0 +1,314 @@
+import json
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from shutil import copy2, rmtree
+from tempfile import NamedTemporaryFile, mkdtemp
+from uuid import UUID
+
+from netira.ai.adapters import open_client
+from netira.ai.errors import ModelError
+from netira.analysis.pipeline import ClientFactory
+from netira.config import Settings
+from netira.domain import RunStatus
+from netira.storage import BudgetExhaustedError, RunStore
+
+from . import html, markdown
+from .dataset import Record, build_dataset, report_issue
+from .synthesis import Summary, load_summary
+from .translation import translate
+
+
+@dataclass(frozen=True)
+class ExportResult:
+    directory: Path
+    files: tuple[Path, ...]
+    errors: tuple[str, ...]
+    posts: int
+    analyzed: int
+    citations: int
+    review: int
+    review_posts: int
+    profiles: int
+    channels: int
+    write_failed: bool
+    archived_directory: Path | None = None
+    translation_budget_blocked: bool = False
+
+
+def _observations(data: Record, summary: Summary) -> list[Record]:
+    # The allegation and the author's response can be separate quotes in one finding.
+    groups = {
+        key: finding["evidence_ids"]
+        for channel in data["channels"]
+        for post in channel["posts"]
+        for finding in post["findings"]
+        for key in finding["evidence_ids"]
+    }
+    records = []
+    for item in summary.observations:
+        ids: dict[str, None] = {}
+        for key in item.evidence_ids:
+            if key not in ids:
+                ids.update(dict.fromkeys(groups.get(key, [key])))
+        records.append({**item.model_dump(mode="json"), "evidence_ids": list(ids)})
+    return records
+
+
+def _strings(data: Record) -> Iterator[str]:
+    yield from html.LABELS
+    yield from markdown.LABELS
+    for category in data["taxonomy"]["categories"]:
+        yield category["name"]
+    for item in data["observations"]:
+        yield item["interpretation"]
+    for candidate in data["discovery"]:
+        if candidate["rationale"]:
+            yield candidate["rationale"]
+    for ch in data["channels"]:
+        profile = ch["profile"]
+        if profile:
+            if profile["summary"]:
+                yield from profile["summary"].values()
+            if profile["shortfall_reason"]:
+                yield profile["shortfall_reason"]
+        for post in ch["posts"]:
+            for finding in post["findings"]:
+                yield finding["rationale"]
+    for item in data["evidence"].values():
+        if item.get("translation"):
+            yield item["translation"]
+        elif item.get("language") == "en":
+            yield item["quote"] or item["term"]
+
+
+def _report_name(path: Path) -> bool:
+    if path.suffix not in {".md", ".html"}:
+        return False
+    if path.stem == "report":
+        return True
+    prefix, _, language = path.stem.partition(".")
+    if prefix != "report" or not language:
+        return False
+    try:
+        return language == Settings.normalize_language(language)
+    except ValueError:
+        return False
+
+
+def _previous_files(
+    directory: Path, data: Record, destinations: set[Path]
+) -> list[Path]:
+    dataset = directory / "dataset.json"
+    for path in (directory.parent, directory, dataset):
+        if path.is_symlink() or path.is_junction():
+            raise OSError("Linked export path")
+    if not directory.exists():
+        return []
+
+    reports = []
+    for path in destinations.union(directory.iterdir()):
+        if not _report_name(path):
+            continue
+        if path.is_symlink() or path.is_junction():
+            raise OSError("Linked report")
+        if path.is_file():
+            # A local note such as report.dev.md also matches the language pattern.
+            with path.open("rb") as f:
+                head = f.read(512)
+            if path.suffix == ".md":
+                generated = (
+                    head.startswith("# Netira · ".encode())
+                    and b"[dataset.json](dataset.json)" in head
+                )
+            else:
+                generated = b"<title>Investigation report | Netira</title>" in head
+            if generated:
+                reports.append(path)
+            elif path in destinations:
+                raise FileExistsError(
+                    f"Refusing to overwrite an unrecognized report at {path}"
+                )
+
+    if dataset.exists():
+        try:
+            previous = json.loads(dataset.read_bytes())
+        except ValueError:
+            previous = None
+        if isinstance(previous, dict) and isinstance(previous.get("run"), dict):
+            # Translating the same investigation only changes this counter.
+            previous["run"]["llm_requests_used"] = data["run"]["llm_requests_used"]
+            if previous == data:
+                return []
+        reports.append(dataset)
+    return reports
+
+
+def _archive(directory: Path, paths: list[Path]) -> Path:
+    archive = Path(mkdtemp(prefix="archive-", dir=directory))
+    try:
+        for path in paths:
+            copy2(path, archive, follow_symlinks=False)
+    except OSError:
+        rmtree(archive, ignore_errors=True)
+        raise
+    return archive
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(
+        dir=path.parent, mode="w", encoding="utf-8", newline="\n", delete=False
+    ) as f:
+        tmp = Path(f.name)
+        try:
+            f.write(text)
+            f.close()
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+async def export_run(
+    store: RunStore,
+    run_id: UUID,
+    settings: Settings,
+    language: str,
+    *,
+    client_factory: ClientFactory = open_client,
+) -> ExportResult:
+    language = Settings.normalize_language(language)
+    run = store.get_run(run_id)
+    if run.status in (RunStatus.RUNNING, RunStatus.INTERRUPTED):
+        raise ValueError("Finish the investigation before exporting it")
+    directory = settings.data_dir / "runs" / str(run_id)
+    files: list[Path] = []
+    errors: list[str] = []
+    data = build_dataset(store, run_id)
+    summary = load_summary(store, run_id, data)
+    data["observations"] = _observations(data, summary) if summary else []
+    data["synthesis_status"] = summary.status if summary else "failed"
+    data["synthesis_reason"] = summary.error_code if summary else "SUMMARY_NOT_SAVED"
+    if data["synthesis_status"] == "failed":
+        code = data["synthesis_reason"]
+        data["issues"].append(report_issue("synthesis", code))
+        errors.append(f"Summary unavailable ({code})")
+
+    stop = next(
+        (
+            issue["code"]
+            for issue in data["issues"]
+            if issue["code"] in {"MODEL_QUOTA", "MODEL_CREDENTIALS"}
+        ),
+        None,
+    )
+    translated = {}
+    translation_budget_blocked = False
+    if language != "en" and run.status == RunStatus.FAILED:
+        errors.append("Translation unavailable for a failed investigation")
+    elif language != "en":
+        fields = {f"f{i}": v for i, v in enumerate(dict.fromkeys(_strings(data)), 1)}
+        try:
+            values = await translate(
+                store,
+                run_id,
+                settings,
+                client_factory,
+                language,
+                fields,
+                skip_error=stop,
+            )
+        except BudgetExhaustedError as exc:
+            translation_budget_blocked = True
+            errors.append(
+                f"Translation unavailable for {language} (BUDGET_EXHAUSTED). {exc}"
+            )
+        except ModelError as exc:
+            errors.append(f"Translation unavailable for {language} ({exc.code})")
+        else:
+            translated = {text: values[key] for key, text in fields.items()}
+        run = store.get_run(run_id)
+        data["run"]["llm_requests_used"] = run.llm_requests_used
+
+    if run.llm_requests_used >= run.llm_request_limit:
+        model_issues = [
+            issue["code"]
+            for issue in data["issues"]
+            if issue["stage"] in {"selection", "classification", "profile", "synthesis"}
+        ]
+        if model_issues and "BUDGET_EXHAUSTED" not in model_issues:
+            data["issues"].append(report_issue("model", "BUDGET_EXHAUSTED"))
+
+    write_failed = False
+    archive = None
+
+    def write(name: str, render: Callable[[], str]) -> None:
+        nonlocal write_failed
+        path = directory / name
+        try:
+            _write(path, render())
+        except (OSError, ValueError, KeyError) as exc:
+            write_failed = True
+            errors.append(f"Could not write {name} ({type(exc).__name__})")
+        else:
+            files.append(path)
+
+    destinations = {directory / "report.md", directory / "report.html"}
+    if translated:
+        destinations.update(
+            {directory / f"report.{language}.md", directory / f"report.{language}.html"}
+        )
+    try:
+        previous = _previous_files(directory, data, destinations)
+        if previous:
+            archive = _archive(directory, previous)
+            # Retire reports before their relative dataset link can change meaning.
+            for path in previous:
+                if path.name != "dataset.json":
+                    path.unlink()
+    except FileExistsError as exc:
+        write_failed = True
+        errors.append(str(exc))
+    except OSError as exc:
+        write_failed = True
+        errors.append(f"Could not archive previous reports ({type(exc).__name__})")
+    else:
+        write(
+            "dataset.json",
+            lambda: (
+                json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            ),
+        )
+    if not write_failed:
+        write("report.md", lambda: markdown.render_markdown(data, {}))
+        write("report.html", lambda: html.render_html(data, "en", {}))
+        if translated:
+            write(
+                f"report.{language}.md",
+                lambda: markdown.render_markdown(data, translated),
+            )
+            write(
+                f"report.{language}.html",
+                lambda: html.render_html(data, language, translated),
+            )
+
+    channels = data["channels"]
+    posts = [p for ch in channels for p in ch["posts"]]
+    return ExportResult(
+        directory=directory,
+        files=tuple(files),
+        errors=tuple(errors),
+        posts=len(posts),
+        analyzed=sum(p["classification_status"] == "analyzed" for p in posts),
+        citations=sum(e["kind"] == "finding" for e in data["evidence"].values()),
+        review=sum(f["needs_review"] for p in posts for f in p["findings"]),
+        review_posts=sum(
+            bool(p.get("review_peers")) or any(f["needs_review"] for f in p["findings"])
+            for p in posts
+        ),
+        profiles=sum(ch["profile"] is not None for ch in channels),
+        channels=len(channels),
+        write_failed=write_failed,
+        archived_directory=archive,
+        translation_budget_blocked=translation_budget_blocked,
+    )

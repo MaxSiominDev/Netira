@@ -18,6 +18,8 @@ from netira.domain import (
     StepStatus,
 )
 from netira.extraction import extract_candidates
+from netira.reporting.dataset import build_dataset
+from netira.reporting.synthesis import ensure_summary, synthesize
 from netira.storage import BudgetExhaustedError, RunStore
 from netira.storage.analysis_store import PlannedBatch
 from netira.taxonomy import Taxonomy, load_taxonomy
@@ -43,7 +45,7 @@ class _Plan:
     def minimum_requests(self) -> int:
         # Each missing batch needs get_posts and a final answer.
         missing = sum(
-            b.result is None and b.error_code != "MODEL_CONTEXT_EXCEEDED"
+            bool(b.pending_ids) and b.error_code != "MODEL_CONTEXT_EXCEEDED"
             for b in self.batches
         )
         can_profile = all(
@@ -72,7 +74,11 @@ class AnalysisPipeline:
         *,
         taxonomy: Taxonomy | None = None,
         client_factory: ClientFactory = open_client,
+        reporting: bool = False,
+        progress: Callable[[Run, str], None] | None = None,
     ):
+        self._reporting = reporting
+        self._progress = progress
         self._store = store
         self._analysis = store.analysis
         self._collector = collector
@@ -87,6 +93,7 @@ class AnalysisPipeline:
         )
 
     async def run(self, seed: str, *, post_limit: int = 50) -> Run:
+        self._settings.check_tool_support()
         config = AnalysisConfig.capture(
             self._settings, self._taxonomy or load_taxonomy()
         )
@@ -103,50 +110,86 @@ class AnalysisPipeline:
         config = self._analysis.load_config(run_id)
         if config is None:
             raise ValueError("Collection-only run. Start a new run for analysis.")
+        if self._reporting:
+            saved = self._store.get_run(run_id)
+            if saved.status == RunStatus.COMPLETED:
+                self._notify(run_id, "Reusing completed analysis")
+                await ensure_summary(
+                    self._store,
+                    run_id,
+                    self._settings,
+                    self._client,
+                    build_dataset(self._store, run_id),
+                )
+                return self._store.get_run(run_id)
         config.check_resume(self._settings, self._taxonomy)
+        self._settings.check_tool_support()
         run = self._store.resume_run(run_id)
         if run.status == RunStatus.COMPLETED:
             return run
         return await self._execute(run, config)
 
+    def _notify(self, run_id: UUID, stage: str) -> None:
+        if self._progress:
+            self._progress(self._store.get_run(run_id), stage)
+
     async def _execute(self, run: Run, config: AnalysisConfig) -> Run:
         logger.info("Analyzing run_id=%s", run.id)
         try:
+            self._notify(run.id, "Collecting seed")
             if (
                 run.telegram_requests_used >= run.telegram_request_limit
                 and self._store.get_step(run.seed_step_id).status
                 != StepStatus.COMPLETED
             ):
                 return self._store.finish_run(run.id)
-            seed = await self._collector.collect_step(run.seed_step_id)
-            seed_plan = self._plan_channel(run.id, config.taxonomy, seed.channel_id)
-            plans = [seed_plan] if seed_plan else []
-            await self._select(run.id, config.taxonomy, seed)
-            await self._collect_targets(run.id)
-            for link in resolutions(self._store.list_steps(run.id)):
-                if link.outcome != "included":
-                    continue
-                channel_id = link.step.resolved_channel_id
-                assert channel_id is not None
-                plan = self._plan_channel(run.id, config.taxonomy, channel_id)
-                if plan is not None:
-                    plans.append(plan)
-            self._check_budget(run.id, plans)
-            for plan in plans:
-                await self._analyze(run.id, config.taxonomy, plan)
-        except (AuthenticationError, CollectionError):
-            # The collector already closed or interrupted the run.
-            return self._store.get_run(run.id)
-        except (BudgetExhaustedError, ModelError):
-            # A global limit or provider failure stops the remaining requests.
-            current = self._store.get_run(run.id)
-            if current.status != RunStatus.RUNNING:
-                return current
+            failure = None
+            try:
+                await self._investigate(run, config)
+            except (AuthenticationError, CollectionError):
+                return self._store.get_run(run.id)
+            except (BudgetExhaustedError, ModelError) as exc:
+                current = self._store.get_run(run.id)
+                if current.status != RunStatus.RUNNING:
+                    return current
+                failure = _failure(exc)
+
+            if self._reporting:
+                self._notify(run.id, "Checking cross-channel evidence")
+                data = build_dataset(self._store, run.id)
+                summary = await synthesize(
+                    self._store, run.id, self._settings, self._client, data, failure
+                )
+                self._notify(run.id, f"Summary {summary.status}")
+            return self._store.finish_run(run.id)
         except BaseException:
             if self._store.get_run(run.id).status == RunStatus.RUNNING:
                 self._store.finish_run(run.id, RunStatus.INTERRUPTED)
             raise
-        return self._store.finish_run(run.id)
+
+    async def _investigate(self, run: Run, config: AnalysisConfig) -> None:
+        seed = await self._collector.collect_step(run.seed_step_id)
+        self._notify(run.id, f"Seed collected ({len(seed.posts)} posts)")
+        seed_plan = self._plan_channel(run.id, config.taxonomy, seed.channel_id)
+        plans = [seed_plan] if seed_plan else []
+        await self._select(run.id, config.taxonomy, seed)
+        steps = self._store.list_steps(run.id)
+        self._notify(run.id, f"Selection finished ({len(steps) - 1} targets)")
+        await self._collect_targets(run.id)
+        for link in resolutions(self._store.list_steps(run.id)):
+            if link.outcome != "included":
+                continue
+            channel_id = link.step.resolved_channel_id
+            assert channel_id is not None
+            plan = self._plan_channel(run.id, config.taxonomy, channel_id)
+            if plan is not None:
+                plans.append(plan)
+        self._check_budget(run.id, plans)
+        for index, plan in enumerate(plans, 1):
+            self._notify(run.id, f"Analyzing channel {index} of {len(plans)}")
+            await self._analyze(run.id, config.taxonomy, plan)
+            if self._analysis.load_profile(run.id, plan.snapshot.channel_id):
+                self._notify(run.id, f"Completed profile {plan.snapshot.channel_id}")
 
     async def _select(
         self, run_id: UUID, taxonomy: Taxonomy, seed: ChannelSnapshot
@@ -156,6 +199,7 @@ class AnalysisPipeline:
         if self._analysis.selection_error(run_id) == "MODEL_CONTEXT_EXCEEDED":
             return
         candidates = extract_candidates(seed)
+        self._notify(run_id, f"Discovered {len(candidates)} candidates")
         progress = Selection(discovered=len(candidates), inspected_ids=(), choices=())
 
         def remember(result: Selection) -> None:
@@ -195,7 +239,11 @@ class AnalysisPipeline:
                 if run.telegram_requests_used >= run.telegram_request_limit:
                     continue
             try:
-                await self._collector.collect_step(step.id)
+                channel = await self._collector.collect_step(step.id)
+                self._notify(
+                    run_id,
+                    f"Collected channel {channel.channel_id} ({len(channel.posts)} posts)",
+                )
             except FloodWait:
                 raise
             except BudgetExhaustedError:
@@ -236,25 +284,45 @@ class AnalysisPipeline:
         by_id = {p.first_message_id: p for p in posts}
         results: list[BatchResult] = []
         for index, planned in enumerate(plan.batches):
-            if planned.result is not None:
+            pending = planned.pending_ids
+            if not pending and planned.result is not None:
                 results.append(planned.result)
                 continue
             if planned.error_code == "MODEL_CONTEXT_EXCEEDED":
                 continue
-            batch = tuple(by_id[i] for i in planned.post_ids)
+            batch = tuple(by_id[i] for i in pending)
+            progressed = False
+
+            def checkpoint(progress: BatchResult, number: int = index) -> None:
+                nonlocal progressed
+                self._analysis.save_batch(
+                    run_id, channel_id, number, progress, partial=True
+                )
+                progressed = True
+
             self._executor.require_budget(run_id)
             try:
                 async with self._client(self._settings) as client:
                     result = await classify(
-                        self._agent, client, run_id, taxonomy, batch
+                        self._agent,
+                        client,
+                        run_id,
+                        taxonomy,
+                        batch,
+                        on_progress=checkpoint,
                     )
             except (ModelError, BudgetExhaustedError) as exc:
-                self._analysis.fail_batch(run_id, channel_id, index, _failure(exc))
+                code = _failure(exc)
+                if progressed and code == "MODEL_CONTEXT_EXCEEDED":
+                    # Resume starts a fresh conversation with fewer posts.
+                    code = "CORRECTION_CONTEXT_EXCEEDED"
+                self._analysis.fail_batch(run_id, channel_id, index, code)
                 if _stop_model(exc):
                     raise
             else:
-                self._analysis.save_batch(run_id, channel_id, index, result)
-                results.append(result)
+                results.append(
+                    self._analysis.save_batch(run_id, channel_id, index, result)
+                )
 
         if len(results) != len(plan.batches):
             return

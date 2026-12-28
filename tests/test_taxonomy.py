@@ -17,7 +17,7 @@ categories:
 
 def test_bundled_foa_taxonomy() -> None:
     taxonomy = load_taxonomy()
-    assert taxonomy.version == "1.1"
+    assert taxonomy.version == "1.3"
     assert taxonomy.analysis_mode == "endorsement"
     assert [c.id for c in taxonomy.categories if c.flag_for_review] == [
         "violent_incitement"

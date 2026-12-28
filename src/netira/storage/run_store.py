@@ -30,6 +30,7 @@ from .models import (
     SelectionRow,
     SnapshotRow,
     StepRow,
+    SynthesisRow,
     TelegramCooldownRow,
 )
 
@@ -66,6 +67,9 @@ def _steps(session: Session, run_id: UUID) -> list[StepRow]:
 
 
 def _unfinished_analysis(session: Session, run_id: UUID) -> bool:
+    synthesis = session.get(SynthesisRow, run_id)
+    if synthesis and synthesis.status != StepStatus.COMPLETED:
+        return True
     selection = session.get(SelectionRow, run_id)
     if selection is None:
         return False
@@ -319,19 +323,31 @@ class RunStore:
             return used
 
     def reserve_llm_request(self, run_id: UUID) -> int:
+        return self._reserve_model_request(run_id, (RunStatus.RUNNING,))
+
+    def reserve_translation_request(self, run_id: UUID) -> int:
+        return self._reserve_model_request(
+            run_id, (RunStatus.COMPLETED, RunStatus.PARTIAL)
+        )
+
+    def _reserve_model_request(
+        self, run_id: UUID, allowed: tuple[RunStatus, ...]
+    ) -> int:
         with self._transaction() as session:
             used: int | None = session.scalar(
                 update(RunRow)
                 .where(
                     RunRow.id == run_id,
-                    RunRow.status == RunStatus.RUNNING,
+                    RunRow.status.in_(allowed),
                     RunRow.llm_requests_used < RunRow.llm_request_limit,
                 )
                 .values(llm_requests_used=RunRow.llm_requests_used + 1)
                 .returning(RunRow.llm_requests_used)
             )
             if used is None:
-                _running(session, run_id)
+                run = _get_run(session, run_id)
+                if run.status not in allowed:
+                    raise StateError(f"Run {run_id} is {run.status}")
                 raise BudgetExhaustedError("LLM request budget exhausted")
             return used
 

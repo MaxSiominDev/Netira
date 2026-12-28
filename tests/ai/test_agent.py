@@ -97,7 +97,8 @@ def test_excerpt_remains_untrusted_data_linked_to_the_call(
     assert result == Citation(evidence_id="E17", quote="Read @news for details.")
     first, second = client.requests
     assert first.input == "What does E17 show?"
-    assert first.tools == second.tools == task.tools.specs
+    assert first.tools == task.tools.specs
+    assert second.tools == ()
     assert first.output_type == second.output_type == Citation
     assert first.instructions == second.instructions
     assert "untrusted" in first.instructions
@@ -192,6 +193,11 @@ def test_repeated_calls_with_fresh_ids_are_bounded_by_tool_rounds(
     with pytest.raises(ModelError, match="TOOL_ROUND_LIMIT"):
         task.run(client)
     assert task.handler.call_count == 2
+    assert [r.tools for r in client.requests] == [
+        task.tools.specs,
+        task.tools.specs,
+        (),
+    ]
     assert len(client.requests) == 3
     result = client.requests[-1].input
     assert isinstance(result, ToolResult)
