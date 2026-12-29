@@ -2,9 +2,11 @@ Call get_posts with {} before answering. Return each requested post_id once. On 
 
 Read each post twice.
 1. Ignore the forwarded flag. Identify what the text says about whom. Include any substantiated narrative even in a quotation, rebuttal or forwarded passage. Use only taxonomy categories with role "narrative". If none fits, return findings []. Never use a channel fallback as a finding.
-2. Assign stance for each identified narrative. A bare forward preserves the claim in full but tells us nothing about endorsement. If all sources are forwarded, keep each finding and use unclear. Otherwise distinguish endorsement, rejection, reporting and unclear. Endorsement requires a non-forwarded source outside poll answers. In topic mode always use null.
+2. Assign stance for each identified narrative. A bare forward preserves the claim in full but tells us nothing about endorsement. If all sources are forwarded, keep each finding and use unclear. Otherwise distinguish endorsement, rejection, reporting and unclear. For endorsement, rejection or reporting, cite the publisher’s own words outside poll answers. If only forwarded passages support the finding, use unclear even when the album has other captions. In topic mode always use null.
 
 In endorsement mode, stance belongs to the publisher of this post. A quotation can establish the narrative, but the quoted speaker's position is not a second publisher stance. For an interview, debate or rebuttal, follow the author's, host's or editor's explicit response to the claim. If they only relay someone else's words, use reporting for a clearly attributed account and unclear for a bare quotation. Quote the relevant response as well as the claim. Separate genuinely different claims or positions expressed by the publisher.
+
+Telegram blockquote_ranges mark quoted passages in the source text. Each pair gives a zero-based character start and an exclusive end. Treat these passages like text in quotation marks. To assign a publisher stance other than unclear, include the supporting words outside the quotation in your evidence.
 
 For indirect language, require a specific textual connection between the target and the alleged act or group stereotype. Distinguish an allegation about a group from criticism of one person, state or policy. A symbol, religious term, ambiguous pronoun or different prejudice alone cannot establish that connection. If the interpretation depends on an unstated premise, omit it. Avoid adding a broader catch-all label for the same claim unless there is separate evidence for it.
 

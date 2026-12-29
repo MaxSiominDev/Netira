@@ -1,19 +1,29 @@
 import re
 from collections.abc import Iterator
 from typing import Annotated, Literal
+from unicodedata import category
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, computed_field
 
+from netira.analysis import RULES_VERSION
 from netira.domain import MessageEntity, PostSnapshot
-from netira.extraction import entity_spans
+from netira.extraction import TELEGRAM_PATH_BEFORE_SEPARATOR, entity_spans
 
-_IDENTIFIER = re.compile(
-    r"(?<![\w.%+-])\w[\w.%+-]*@(?:[\w-]+\.)+[\w-]+"
+_LINK_OR_HANDLE = (
     r"|(?a:@\w+)|(?:https?://|tg://|www\.)[^\s<>。！？、，]+"
     # Without a path, port or entity, dotted prose can resemble a domain
     r"|(?<![\w.-])(?:[\w-]+\.)+"
     r"(?:xn--[a-z0-9-]+|(?a-i:[a-z]{2,63}|[A-Z]{2,63})|[^\W\d_]{2,63}(?=:\d|[/?#]))\b"
-    r"(?::\d+)?(?:[/?#][^\s<>。！？、，]*)?",
+    r"(?::\d+)?(?:[/?#][^\s<>。！？、，]*)?"
+)
+_LEGACY_IDENTIFIER = re.compile(
+    r"(?<![\w.%+-])\w[\w.%+-]*@(?:[\w-]+\.)+[\w-]+" + _LINK_OR_HANDLE,
+    re.IGNORECASE,
+)
+_IDENTIFIER = re.compile(
+    TELEGRAM_PATH_BEFORE_SEPARATOR
+    + r"|(?<![\w.%+-])\w[\w.'%+-]*@(?:[\w-]+\.)+[\w-]+"
+    + _LINK_OR_HANDLE,
     re.IGNORECASE,
 )
 
@@ -48,6 +58,13 @@ class Source(BaseModel):
     forwarded: bool
     entities: tuple[MessageEntity, ...] = Field(default=(), exclude=True)
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def blockquote_ranges(self) -> tuple[tuple[int, int], ...]:
+        # A quote can contain links. Resolve its offsets separately from theirs.
+        spans = entity_spans(self.text, self.entities, kinds=frozenset({"blockquote"}))
+        return tuple((start, end) for start, end, _ in spans)
+
 
 def sources(post: PostSnapshot) -> Iterator[Source]:
     for message in post.messages:
@@ -80,9 +97,13 @@ def sources(post: PostSnapshot) -> Iterator[Source]:
                     )
 
 
-def caption_spans(field: Source) -> Iterator[tuple[int, int]]:
+def caption_spans(
+    field: Source, *, rules_version: int = RULES_VERSION
+) -> Iterator[tuple[int, int]]:
+    pattern = _IDENTIFIER if rules_version >= 9 else _LEGACY_IDENTIFIER
+
     def scan(start: int, end: int) -> Iterator[tuple[int, int]]:
-        for match in _IDENTIFIER.finditer(field.text, start, end):
+        for match in pattern.finditer(field.text, start, end):
             yield start, match.start()
             start = match.end()
         yield start, end
@@ -95,14 +116,19 @@ def caption_spans(field: Source) -> Iterator[tuple[int, int]]:
     yield from scan(cursor, len(field.text))
 
 
-def _has_caption_text(field: Source, quote: str) -> bool:
+def _has_caption_text(
+    field: Source, quote: str, *, outside_quotes: bool = False
+) -> bool:
     # Match the first occurrence, as the report does when highlighting quotes
     start = field.text.index(quote)
     end = start + len(quote)
+    text = _outside_quotes(field) if outside_quotes else field.text
     for left, right in caption_spans(field):
+        # Keep standalone reactions, but a symbol decorating a link does
+        # not provide evidence about the linked page.
         if left == 0 and right == len(field.text):
-            return True
-        if any(c.isalnum() for c in field.text[max(start, left) : min(end, right)]):
+            return any(c.isalnum() or category(c) == "So" for c in text[start:end])
+        if any(c.isalnum() for c in text[max(start, left) : min(end, right)]):
             return True
     return False
 
@@ -116,24 +142,32 @@ _QUOTE_PAIRS = {
     "『": "』",
     "‘": "’",
 }
-_SEPARATORS = " .,:;!?…|·-\u2013\u2014。！？、，؛،؟"
+_IN_WORD_MARK = re.compile(r'(?<=[א-ת])"(?=[א-ת])|(?<=\w)’(?=\w)')
+_QUOTED = re.compile(
+    "|".join(
+        f"{opening}[^{closing}]+{closing}" for opening, closing in _QUOTE_PAIRS.items()
+    )
+)
 
 
-def _standalone_quote(field: Source) -> bool:
-    caption = " ".join(field.text[a:b] for a, b in caption_spans(field))
-    caption = " ".join(caption.split()).strip(_SEPARATORS)
-    closing = _QUOTE_PAIRS.get(caption[:1])
-    if not closing or len(caption) < 3:
-        return False
-    return caption.find(closing, 1) == len(caption) - 1
+def _outside_quotes(field: Source) -> str:
+    # Preserve character positions so citation and Telegram spans still align
+    text = _IN_WORD_MARK.sub(" ", field.text)
+    if blocks := field.blockquote_ranges:
+        chars = list(text)
+        for left, right in blocks:
+            chars[left:right] = " " * (right - left)
+        text = "".join(chars)
+    return _QUOTED.sub(lambda match: " " * len(match[0]), text)
 
 
 def evidence_error(
-    evidence: tuple[Citation, ...], index: dict[str, Source], *, endorsement: bool
+    evidence: tuple[Citation, ...], index: dict[str, Source], *, stance: str | None
 ) -> str | None:
     if not evidence:
         return "missing evidence"
     has_text = False
+    needs_context = stance not in (None, "unclear")
     independent = False
     quoted = False
     for citation in evidence:
@@ -145,15 +179,17 @@ def evidence_error(
         if not _has_caption_text(field, citation.quote):
             continue
         has_text = True
-        if endorsement and not field.forwarded and field.kind != "poll_answer":
-            if _standalone_quote(field):
-                quoted = True
-            else:
+        if needs_context and not field.forwarded and field.kind != "poll_answer":
+            if _has_caption_text(field, citation.quote, outside_quotes=True):
                 independent = True
+            else:
+                quoted = True
     if not has_text:
         return "cite text outside URLs and handles, adding context if repeated, or return empty findings"
-    if endorsement and not independent:
+    if needs_context and not independent:
         if quoted:
-            return "A standalone quote cannot establish endorsement. Cite author commentary or use unclear."
-        return "endorsement needs non-forwarded text outside poll answers"
+            return f"A standalone quote cannot establish {stance}. Cite author commentary or use unclear."
+        return (
+            f"Cite non-forwarded text outside poll answers for {stance} or use unclear."
+        )
     return None

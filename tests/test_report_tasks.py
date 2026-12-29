@@ -586,6 +586,10 @@ def test_long_translation_field_keeps_its_context_and_own_batch(
     [
         "Channel 2 forwarded the post from Channel 1 after 900 seconds.",
         "Channel 1 forwards the text from Channel 2.",
+        "The News post is a direct forward from River.",
+        "Both channels repost the same warning.",
+        "News republished the River post.",
+        "Both channels forward the same statement.",
         "Both channels share a claim with a delay of 900 seconds.",
         "The same post appeared 900 seconds later.",
         "The same text appeared after 900 seconds.",
@@ -610,3 +614,33 @@ def test_synthesis_rejects_forwarding_claims_in_thematic_prose(
     assert len(script.requests) == 2
     assert "forwarding" in str(script.requests[1].input)
     assert summary.observations[0].interpretation == "Supported interpretation."
+
+
+def test_shared_expression_replaces_the_claim_before_saving(store: RunStore) -> None:
+    data = dataset(term(1, 1), term(1, 2), term(2, 1), term(2, 2))
+    claim = answer("shared_expression", "E1", "E2", "E3", "E4")
+    claim["observations"][0]["interpretation"] = (
+        "Channel 3 forwarded a different expression."
+    )
+    script = Script(claim)
+    run_id = collected(store)
+    summary = asyncio.run(synthesize(store, run_id, Settings(), script.open, data))
+    assert len(script.requests) == 1
+    assert (
+        summary.observations[0].interpretation
+        == '"Gate" · Channels · Channel 1, Channel 2'
+    )
+    assert load_summary(store, run_id, data) == summary
+
+
+def test_shared_topic_cannot_claim_shared_endorsement(store: RunStore) -> None:
+    data = dataset(finding(1, "unclear"), finding(2, "endorsement"))
+    invalid = answer("shared_topic", "E1", "E2")
+    invalid["observations"][0]["interpretation"] = "Both channels endorse the claim."
+    valid = answer("shared_topic", "E1", "E2")
+    valid["observations"][0]["interpretation"] = "Both channels discuss the claim."
+    script = Script(invalid, valid)
+    summary = asyncio.run(
+        synthesize(store, collected(store), Settings(), script.open, data)
+    )
+    assert summary.observations[0].interpretation == "Both channels discuss the claim."

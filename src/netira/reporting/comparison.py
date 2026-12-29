@@ -1,12 +1,29 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Iterator
+from datetime import datetime
 from typing import Any
 
+from netira.analysis import RULES_VERSION
 from netira.analysis.evidence import sources
+from netira.analysis.terms import normalized
 from netira.domain import ChannelSnapshot, PostSnapshot
 
 type Record = dict[str, Any]
 type Location = tuple[int, int]
 type Text = tuple[tuple[str, str], ...]
+
+
+def channel_names(channels: list[Record]) -> dict[int, str]:
+    titles = {c["channel_id"]: c["title"] for c in channels}
+    counts = Counter(normalized(title) for title in titles.values())
+    names = {
+        cid: f"{title} ({cid})" if counts[normalized(title)] > 1 else title
+        for cid, title in titles.items()
+    }
+    # A third channel may already be named "News (1)"
+    if len({normalized(name) for name in names.values()}) < len(names):
+        return {cid: f"{title} ({cid})" for cid, title in titles.items()}
+    return names
 
 
 def forwarding_counts(
@@ -76,10 +93,44 @@ def _flag_disagreements(group: list[Location], posts: dict[Location, Record]) ->
             ]
 
 
+def _field_times(post: PostSnapshot) -> Iterator[datetime]:
+    dates = {m.message_id: m.published_at for m in post.messages}
+    for field in sources(post):
+        yield dates[int(field.source_id.partition(":")[0])]
+
+
+def _consistent_origin(relay: PostSnapshot, source: PostSnapshot) -> bool:
+    # Each forwarded album member can refer to a different source message.
+    dates = {m.message_id: m.published_at for m in source.messages}
+    for message in relay.messages:
+        original = message.forward_message_id
+        published = message.forward_published_at
+        if original is not None:
+            if original not in dates:
+                return False
+            if published is not None and dates[original] != published:
+                return False
+            published = dates[original]
+        elif published is not None and published not in dates.values():
+            return False
+        if published is not None and published > message.published_at:
+            return False
+    # Matching text fields have the same order, but an album's first photo
+    # may predate the member carrying the matched caption
+    return all(
+        original_time <= relay_time
+        for original_time, relay_time in zip(
+            _field_times(source), _field_times(relay), strict=True
+        )
+    )
+
+
 def compare_posts(
     snapshots: list[ChannelSnapshot],
     channels: list[Record],
     evidence: dict[str, Record],
+    *,
+    rules_version: int = RULES_VERSION,
 ) -> list[Record]:
     posts = {(c["channel_id"], p["post_id"]): p for c in channels for p in c["posts"]}
     originals: dict[Location, PostSnapshot] = {}
@@ -93,7 +144,7 @@ def compare_posts(
                 groups[text].append(loc)
 
     forward_ids = {
-        (e["channel_id"], e["post_id"]): key
+        (e["channel_id"], e["message_id"]): key
         for key, e in evidence.items()
         if e["kind"] == "forward"
     }
@@ -103,21 +154,44 @@ def compare_posts(
             continue
         _flag_disagreements(group, posts)
         by_channel: dict[int, list[Location]] = defaultdict(list)
+        by_message = {}
         for loc in group:
             by_channel[loc[0]].append(loc)
+            for message in originals[loc].messages:
+                by_message[loc[0], message.message_id] = loc
         for loc in group:
             messages = originals[loc].messages
             target = messages[0].forward_channel_id
             if (
                 target is None
                 or target == loc[0]
-                or len(by_channel[target]) != 1
                 or any(m.forward_channel_id != target for m in messages)
-                or loc not in forward_ids
             ):
                 continue
-            # Telegram supplies a source channel here, not the original post ID
-            peer = by_channel[target][0]
+            # Cite the member that identifies the source. Without a header, retain
+            # the last reference used by earlier exports and their synthesis hashes
+            member = max(
+                (m for m in messages if m.forward_evidence_rank),
+                key=lambda m: m.forward_evidence_rank,
+                default=messages[-1],
+            )
+            forward = forward_ids.get((loc[0], member.message_id))
+            if forward is None:
+                continue
+            original_id = member.forward_message_id
+            if original_id is not None:
+                # A known source outside this group rules out every same-text copy
+                peer = by_message.get((target, original_id))
+            else:
+                candidates = by_channel[target]
+                peer = candidates[0] if len(candidates) == 1 else None
+            if peer is None:
+                continue
+            # Earlier synthesis hashes used only the start times of both albums
+            if rules_version >= 9 and not _consistent_origin(
+                originals[loc], originals[peer]
+            ):
+                continue
             posted = min(m.published_at for m in messages)
             earlier = min(m.published_at for m in originals[peer].messages)
             if posted < earlier:
@@ -138,7 +212,7 @@ def compare_posts(
                     "target_post_id": peer[1],
                     "shared_categories": sorted(shared),
                     "delay_seconds": int((posted - earlier).total_seconds()),
-                    "evidence_ids": [forward_ids[loc], *citations],
+                    "evidence_ids": [forward, *citations],
                 }
             )
     return matches

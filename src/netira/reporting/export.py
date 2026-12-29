@@ -8,14 +8,22 @@ from uuid import UUID
 
 from netira.ai.adapters import open_client
 from netira.ai.errors import ModelError
+from netira.analysis import RULES_VERSION
 from netira.analysis.pipeline import ClientFactory
 from netira.config import Settings
 from netira.domain import RunStatus
 from netira.storage import BudgetExhaustedError, RunStore
 
 from . import html, markdown
+from .comparison import channel_names
 from .dataset import Record, build_dataset, report_issue
-from .synthesis import Summary, has_forwarding_claim, load_summary
+from .synthesis import (
+    Summary,
+    claims_shared_stance,
+    expression_text,
+    has_forwarding_claim,
+    load_summary,
+)
 from .translation import translate
 
 
@@ -32,8 +40,32 @@ class ExportResult:
     profiles: int
     channels: int
     write_failed: bool
+    terminal_blockers: frozenset[str]
+    retryable_collection: bool
     archived_directory: Path | None = None
     translation_budget_blocked: bool = False
+
+
+def _terminal_blockers(
+    issues: list[Record], *, telegram_exhausted: bool
+) -> frozenset[str]:
+    # A pending profile cannot run until every batch in that channel succeeds.
+    blocked_channels = {
+        i["channel_id"]
+        for i in issues
+        if i["stage"] == "classification" and i["code"] == "MODEL_CONTEXT_EXCEEDED"
+    }
+    codes = set()
+    for issue in issues:
+        code = issue["code"]
+        if code == "PROFILE_PENDING" and issue["channel_id"] in blocked_channels:
+            continue
+        if code not in {"MODEL_CONTEXT_EXCEEDED", "CHANNEL_ID_CHANGED"} and not (
+            telegram_exhausted and issue["stage"] == "collection"
+        ):
+            return frozenset()
+        codes.add(code)
+    return frozenset(codes)
 
 
 def _forwarding_text(
@@ -46,7 +78,7 @@ def _forwarding_text(
         for p in data["forwarding"]
         if p["channel_id"] == channel and p["target_channel_id"] == source
     )
-    names = {c["channel_id"]: c["title"] for c in data["channels"]}
+    names = channel_names(data["channels"])
     posts, total = pair["posts"], pair["total"]
     links, mentions = pair["links"], pair["mentions"]
     if translations is None:
@@ -94,7 +126,7 @@ def _observations(
         for key in finding["evidence_ids"]
     }
     evidence = data["evidence"]
-    names = {c["channel_id"]: c["title"] for c in data["channels"]}
+    names = channel_names(data["channels"])
     records = []
     for item in summary.observations:
         ids: dict[str, None] = {}
@@ -110,7 +142,11 @@ def _observations(
             record["interpretation"] = _forwarding_text(
                 data, item.evidence_ids[0], translations
             )
-        elif item.kind != "shared_expression":
+        elif item.kind == "shared_expression":
+            # Older runs stored the model wording, which can contradict the citations
+            label = translations["Channels"] if translations else "Channels"
+            record["interpretation"] = expression_text(data, item.evidence_ids, label)
+        else:
             # A comparison may cite other posts alongside a matched pair.
             facts = []
             forwards = []
@@ -129,17 +165,29 @@ def _observations(
                     for k in cited:
                         if evidence[k]["channel_id"] == pair["channel_id"]:
                             reasons.pop(k, None)
-            if facts or has_forwarding_claim(item.interpretation):
+            compare_stances = item.kind in ("shared_endorsement", "contrasting_stances")
+            if (
+                facts
+                or compare_stances
+                or claims_shared_stance(item)
+                or has_forwarding_claim(item.interpretation)
+            ):
                 rationales = dict.fromkeys(
                     (
                         evidence[k]["channel_id"],
                         evidence[k]["post_id"],
+                        findings[k]["stance"] if compare_stances else None,
                         findings[k]["rationale"],
                     )
                     for k in reasons
                 )
-                for channel, post, rationale in rationales:
+                for channel, post, stance, rationale in rationales:
                     text = translations[rationale] if translations else rationale
+                    if stance:
+                        label = stance.capitalize()
+                        text = (
+                            f"{translations[label] if translations else label} · {text}"
+                        )
                     if len(rationales) > 1:
                         text = f"{names[channel]} #{post} · {text}"
                     facts.append(text)
@@ -149,21 +197,33 @@ def _observations(
     return records
 
 
-def _strings(data: Record, legacy_summary: Summary | None = None) -> Iterator[str]:
+def _strings(
+    data: Record, summary: Summary | None = None, *, rules_version: int = RULES_VERSION
+) -> Iterator[str]:
     yield from html.LABELS
     yield from markdown.LABELS
     yield from data["run"].get("demo", {}).values()
     for category in data["taxonomy"]["categories"]:
         yield category["name"]
-    if legacy_summary:
-        # Cached translation batches depend on the exact field order before rendering.
-        for observation in legacy_summary.observations:
-            if observation.kind != "repeated_forwarding":
-                yield observation.interpretation
-    else:
-        for item in data["observations"]:
-            if data["evidence"][item["evidence_ids"][0]]["kind"] != "forward":
-                yield item["interpretation"]
+    # Cached translation batches depend on the exact field order before rendering.
+    for index, item in enumerate(data["observations"]):
+        if item["kind"] == "repeated_forwarding":
+            continue
+        if (
+            rules_version >= 8
+            and data["evidence"][item["evidence_ids"][0]]["kind"] == "forward"
+        ):
+            continue
+        if rules_version >= 9 and item["kind"] in (
+            "shared_expression",
+            "shared_endorsement",
+            "contrasting_stances",
+        ):
+            continue
+        if summary and rules_version < 9:
+            yield summary.observations[index].interpretation
+        else:
+            yield item["interpretation"]
     for candidate in data["discovery"]:
         if candidate["rationale"]:
             yield candidate["rationale"]
@@ -296,6 +356,10 @@ async def export_run(
         code = data["synthesis_reason"]
         data["issues"].append(report_issue("synthesis", code))
         errors.append(f"Summary unavailable ({code})")
+    terminal_blockers = _terminal_blockers(
+        data["issues"],
+        telegram_exhausted=run.telegram_requests_used >= run.telegram_request_limit,
+    )
 
     stop = next(
         (
@@ -320,8 +384,8 @@ async def export_run(
             translated = {text: saved[text] for text in texts}
     elif language != "en":
         config = store.analysis.load_config(run_id)
-        legacy = summary if config and config.rules_version < 8 else None
-        texts = dict.fromkeys(_strings(data, legacy))
+        version = config.rules_version if config else RULES_VERSION
+        texts = dict.fromkeys(_strings(data, summary, rules_version=version))
         fields = {f"f{i}": text for i, text in enumerate(texts, 1)}
         try:
             values = await translate(
@@ -339,6 +403,7 @@ async def export_run(
                 f"Translation unavailable for {language} (BUDGET_EXHAUSTED). {exc}"
             )
         except ModelError as exc:
+            terminal_blockers = frozenset()
             errors.append(f"Translation unavailable for {language} ({exc.code})")
         else:
             visible = set(_strings(data))
@@ -433,6 +498,12 @@ async def export_run(
         profiles=sum(ch["profile"] is not None for ch in channels),
         channels=len(channels),
         write_failed=write_failed,
+        terminal_blockers=terminal_blockers,
+        retryable_collection=run.telegram_requests_used < run.telegram_request_limit
+        and any(
+            issue["stage"] == "collection" and issue["code"] != "CHANNEL_ID_CHANGED"
+            for issue in data["issues"]
+        ),
         archived_directory=archive,
         translation_budget_blocked=translation_budget_blocked,
     )

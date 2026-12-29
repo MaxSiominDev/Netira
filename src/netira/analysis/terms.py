@@ -6,6 +6,7 @@ from unicodedata import category, name, normalize
 
 from pydantic import BaseModel
 
+from netira.analysis import RULES_VERSION
 from netira.domain import PostSnapshot
 
 from .evidence import Nonblank, Source, caption_spans, sources
@@ -57,7 +58,7 @@ def informative_term(term: str, language: str) -> bool:
     return not words or any(word not in stop_words for word in words)
 
 
-def _continuous(char: str) -> bool:
+def continuous_script(char: str) -> bool:
     return name(char, "").startswith(
         (
             "CJK ",
@@ -123,11 +124,13 @@ def _expressions(text: str) -> Iterator[str]:
 
 
 def _fields(
-    post: PostSnapshot, include_identifiers: bool
+    post: PostSnapshot, rules_version: int
 ) -> Iterator[tuple[Source, str, str]]:
     for source in sources(post):
         spans = (
-            ((0, len(source.text)),) if include_identifiers else caption_spans(source)
+            ((0, len(source.text)),)
+            if rules_version < 3
+            else caption_spans(source, rules_version=rules_version)
         )
         for start, end in spans:
             text = source.text[start:end]
@@ -136,11 +139,10 @@ def _fields(
 
 class TermIndex:
     def __init__(
-        self, posts: tuple[PostSnapshot, ...], *, include_identifiers: bool = False
+        self, posts: tuple[PostSnapshot, ...], *, rules_version: int = RULES_VERSION
     ):
         self._fields = {
-            post.first_message_id: tuple(_fields(post, include_identifiers))
-            for post in posts
+            post.first_message_id: tuple(_fields(post, rules_version)) for post in posts
         }
         if (
             not self._fields
@@ -187,8 +189,8 @@ class TermIndex:
         key = normalized(term)
         if not key:
             raise ValueError("Empty term")
-        left = not _continuous(key[0])
-        right = not _continuous(key[-1])
+        left = not continuous_script(key[0])
+        right = not continuous_script(key[-1])
         matches = {}
         for post_id, fields in self._fields.items():
             for source, _, text in fields:
@@ -203,7 +205,7 @@ class TermIndex:
         return TermMatch(
             term=term,
             method="literal"
-            if _continuous(key[0]) or _continuous(key[-1])
+            if continuous_script(key[0]) or continuous_script(key[-1])
             else "whole_term",
             post_ids=ids,
             count=len(ids),

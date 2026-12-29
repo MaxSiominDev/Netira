@@ -76,7 +76,9 @@ def _preview(candidate_id: str, candidate: Candidate) -> dict[str, object]:
     latest = max(excerpts, key=lambda r: r.timestamp, default=None)
     return {
         "candidate_id": candidate_id,
-        "link_target": candidate.target if latest and latest.kind == "link" else None,
+        "link_target": candidate.target
+        if latest and latest.kind != "forward"
+        else None,
         "reference_counts": Counter(r.kind for r in candidate.references),
         "distinct_posts": candidate.distinct_post_count,
         "preview": latest.excerpt if latest else None,
@@ -148,7 +150,7 @@ class _Inspection:
                     _Evidence(
                         evidence_id=evidence_id,
                         kind=ref.kind,
-                        link_target=candidate.target if ref.kind == "link" else None,
+                        link_target=candidate.target if ref.kind != "forward" else None,
                         origin=ref.origin,
                         post_id=ref.post_id,
                         excerpt=ref.excerpt,

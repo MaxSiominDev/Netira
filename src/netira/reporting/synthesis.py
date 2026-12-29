@@ -18,6 +18,7 @@ from netira.domain import RunStatus, StepStatus
 from netira.storage import BudgetExhaustedError, RunStore
 from netira.storage.models import SynthesisRow
 
+from .comparison import channel_names
 from .store import digest, reopen_for_synthesis, save_synthesis
 
 if TYPE_CHECKING:
@@ -124,7 +125,8 @@ def _eligible(data: dict[str, Any]) -> Evidence:
 
 
 _FORWARDING_CLAIM = re.compile(
-    r"\b(?:(?:forward|repost|relay)(?:s|ed|ing)|reshar(?:es?|ed|ing))\b"
+    r"\b(?:forward(?:s|ed|ing)|repost(?:s|ed|ing)?|relay(?:s|ed|ing)|reshar(?:es?|ed|ing)|republish(?:es|ed|ing)?)\b"
+    r"|\bforward\s+(?:from|of|the|this|that|an?|messages?|posts?)\b"
     r"|\b(?:delay|lag|interval|gap)\s+(?:of\s+)?\d+"
     r"|\b(?:after|within|before)\s+\d+\s*(?:seconds?|minutes?|hours?|s|min|hrs?)\b"
     r"|\b\d+[- ](?:second|minute|hour|day)\s+(?:delay|lag|interval|gap)\b"
@@ -135,6 +137,20 @@ _FORWARDING_CLAIM = re.compile(
 
 def has_forwarding_claim(text: str) -> bool:
     return bool(_FORWARDING_CLAIM.search(text))
+
+
+_COLLECTIVE_STANCE = re.compile(
+    r"\b(?:both|all|they|channels|publishers|posts|outlets)\s+"
+    r"(?:(?:both|each|explicitly|openly|strongly)\s+)?"
+    r"(?:endorse|reject|support|oppose|dismiss|denounce)(?:d|ed)?\b",
+    re.IGNORECASE,
+)
+
+
+def claims_shared_stance(item: Observation) -> bool:
+    return item.kind == "shared_topic" and bool(
+        _COLLECTIVE_STANCE.search(item.interpretation)
+    )
 
 
 def _evidence_error(item: Observation, supplied: Evidence, mode: str) -> str | None:
@@ -157,10 +173,6 @@ def _evidence_error(item: Observation, supplied: Evidence, mode: str) -> str | N
         ):
             return "Use only forward IDs from two distinct posts by one channel to the same target."
         return None
-    if has_forwarding_claim(item.interpretation):
-        return (
-            "Describe only the subject or stance. The report supplies forwarding facts."
-        )
     if len(posts) < 2:
         return "Cite at least two channels."
     if item.kind == "shared_expression":
@@ -171,8 +183,14 @@ def _evidence_error(item: Observation, supplied: Evidence, mode: str) -> str | N
         ):
             return "Use only term IDs for one expression in two distinct posts per channel."
         return None
+    if has_forwarding_claim(item.interpretation):
+        return (
+            "Describe only the subject or stance. The report supplies forwarding facts."
+        )
     if kinds != {"finding"} or len({r["category_id"] for r in refs}) != 1:
         return "Choose one category_id. Cite only its finding IDs from both channels. Remove all forward and term IDs."
+    if claims_shared_stance(item):
+        return "Describe the shared topic without assigning a common stance."
     if item.kind == "shared_topic":
         return None
     if mode != "endorsement":
@@ -184,6 +202,17 @@ def _evidence_error(item: Observation, supplied: Evidence, mode: str) -> str | N
     elif stances != {"endorsement", "rejection"}:
         return "Cite both endorsement and rejection, without other stances."
     return None
+
+
+def expression_text(
+    data: dict[str, Any], ids: tuple[str, ...], label: str = "Channels"
+) -> str:
+    evidence = data["evidence"]
+    term = evidence[ids[0]]["term"]
+    cited = {evidence[key]["channel_id"] for key in ids}
+    titles = channel_names(data["channels"])
+    names = [name for cid, name in titles.items() if cid in cited]
+    return f'"{term}" · {label} · {", ".join(names)}'
 
 
 def _prompt(data: dict[str, Any], supplied: Evidence) -> str:
@@ -334,6 +363,9 @@ async def synthesize(
     except ModelError as error:
         reason = error.code
     else:
+        for item in response.observations:
+            if item.kind == "shared_expression":
+                item.interpretation = expression_text(data, item.evidence_ids)
         bindings = {
             k: supplied[k] for item in response.observations for k in item.evidence_ids
         }

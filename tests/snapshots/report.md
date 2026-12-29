@@ -77,30 +77,30 @@ Only one recurring term.
 
 Only sampled text was analyzed. A forward does not establish endorsement or coordination. A handle may have changed owners.
 
-<a id="e5"></a>**E5** · [Relay · 2026-01-01 · Post 2 · Message 2 · Forward channel id](https://t.me/relay/2) · "Station 7 update"
+<a id="e5"></a>**E5** · [Relay · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Forwarded from North Gate · ID 22 · Message 7 · 2025-12-31 23:45:00 UTC](https://t.me/relay/2) · "Station 7 update"
 
-<a id="e6"></a>**E6** · [Relay · 2026-01-01 · Post 1 · Message 1 · Forward channel id](https://t.me/relay/1) · "Station 7 news"
+<a id="e6"></a>**E6** · [Relay · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Forwarded from North Gate · ID 22](https://t.me/relay/1) · "Station 7 news"
 
-<a id="e1"></a>**E1** · [Relay · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/relay/2) · "Station 7"
+<a id="e1"></a>**E1** · [Relay · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Message text](https://t.me/relay/2) · "Station 7"
 
-<a id="e3"></a>**E3** · [North Gate · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · "Station 7"
+<a id="e3"></a>**E3** · [North Gate · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · "Station 7"
 
-<a id="e2"></a>**E2** · [Relay · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/relay/1) · "Station 7"
+<a id="e2"></a>**E2** · [Relay · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Message text](https://t.me/relay/1) · "Station 7"
 
-<a id="e13"></a>**E13** · [Relay · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/relay/2) · "Station 7 update"
+<a id="e13"></a>**E13** · [Relay · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Message text](https://t.me/relay/2) · "Station 7 update"
 
-<a id="e14"></a>**E14** · [Relay · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/relay/1) · "Station 7 news"
+<a id="e14"></a>**E14** · [Relay · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Message text](https://t.me/relay/1) · "Station 7 news"
 
-<a id="e9"></a>**E9** · [Relay · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/relay/2) · Normalized term · Station 7
+<a id="e9"></a>**E9** · [Relay · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Message text](https://t.me/relay/2) · Normalized term · Station 7
 
-<a id="e10"></a>**E10** · [Relay · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/relay/1) · Normalized term · Station 7
+<a id="e10"></a>**E10** · [Relay · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Message text](https://t.me/relay/1) · Normalized term · Station 7
 
-<a id="e4"></a>**E4** · [North Gate · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · "Station 7"
+<a id="e4"></a>**E4** · [North Gate · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · "Station 7"
 
-<a id="e15"></a>**E15** · [North Gate · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · "Station 7 is closed"
+<a id="e15"></a>**E15** · [North Gate · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · "Station 7 is closed"
 
-<a id="e16"></a>**E16** · [North Gate · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · "Station 7 closed before noon"
+<a id="e16"></a>**E16** · [North Gate · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · "Station 7 closed before noon"
 
-<a id="e11"></a>**E11** · [North Gate · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · Normalized term · Station 7
+<a id="e11"></a>**E11** · [North Gate · 2026-01-01 00:00:00 UTC · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · Normalized term · Station 7
 
-<a id="e12"></a>**E12** · [North Gate · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · Normalized term · Station 7
+<a id="e12"></a>**E12** · [North Gate · 2026-01-01 00:00:00 UTC · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · Normalized term · Station 7

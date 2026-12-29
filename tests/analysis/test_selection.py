@@ -15,6 +15,8 @@ from netira.domain import (
     ChannelSnapshot,
     MessageEntity,
     MessageSnapshot,
+    PollSnapshot,
+    PollText,
     PostSnapshot,
     RunStep,
     StepRole,
@@ -114,6 +116,46 @@ def test_preview_and_paged_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
     last = json.loads(second.output)
     assert last["next_cursor"] is None
     assert last["references"]["c1"][0]["evidence_id"] == "c1:r2"
+
+
+def test_mentions_in_the_same_excerpt_identify_their_own_candidate() -> None:
+    text = "For ads @AdTeam. For evidence of hate crimes @monitor."
+    seed = ChannelSnapshot(1, NOW, "Seed", description=text)
+    script = Script(lookup("c1", "c2"), answer("c1:r1"))
+    script.run(seed)
+    prompt, result = [r.input for r in script.requests]
+    assert isinstance(prompt, str) and isinstance(result, ToolResult)
+    refs = json.loads(result.output)["references"]
+    for candidate in json.loads(prompt)["candidates"]:
+        ref = refs[candidate["candidate_id"]][0]
+        assert ref["excerpt"] == candidate["preview"] == text
+        assert ref["link_target"] == candidate["link_target"]
+    assert {values[0]["link_target"] for values in refs.values()} == {
+        "adteam",
+        "monitor",
+    }
+
+
+def test_forwarded_poll_previews_question_without_disclosing_answers() -> None:
+    question = "Did you witness a hate crime?"
+    message = MessageSnapshot(
+        1,
+        NOW,
+        is_forwarded=True,
+        forward_channel_id=34567,
+        poll=PollSnapshot(PollText(question), (PollText("private option"),)),
+    )
+    seed = ChannelSnapshot(1, NOW, "Seed", posts=(PostSnapshot((message,)),))
+    assert extract_candidates(seed, rules_version=8)[0].references[0].excerpt is None
+    script = Script(lookup("c1"), answer("c1:r1"))
+    script.run(seed)
+    prompt, result = [r.input for r in script.requests]
+    assert isinstance(prompt, str) and isinstance(result, ToolResult)
+    ref = json.loads(result.output)["references"]["c1"][0]
+    assert ref["kind"] == "forward" and ref["origin"] == "poll_question"
+    assert ref["excerpt"] == json.loads(prompt)["candidates"][0]["preview"] == question
+    assert "private option" not in prompt + result.output
+    assert "34567" not in prompt + result.output
 
 
 def test_masked_link_shows_destination_alongside_label_without_hidden_query() -> None:

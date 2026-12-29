@@ -107,7 +107,6 @@ class _Review:
         if isinstance(post, _InvalidPost):
             return "invalid post schema"
         fields = self.index[post.post_id]
-        forwarded = all(source.forwarded for source in fields.values())
         for finding in post.findings:
             if finding.category_id not in self.categories:
                 return "use a narrative category or return empty findings"
@@ -116,12 +115,10 @@ class _Review:
             error = evidence_error(
                 finding.evidence,
                 fields,
-                endorsement=finding.stance == "endorsement",
+                stance=finding.stance,
             )
             if error:
                 return error
-            if forwarded and finding.stance in ("rejection", "reporting"):
-                return "use unclear when all sources are forwarded"
         return None
 
     def validate(self, batch: BatchResult | _PartialBatch) -> bool | str:
@@ -143,7 +140,14 @@ class _Review:
             else:
                 new[pid] = PostClassification.model_validate(by_id[pid].model_dump())
 
-        if not errors and (isinstance(batch, _PartialBatch) or len(by_id) != len(new)):
+        # A repair may repeat the full batch. Never replace a checkpointed finding
+        unexpected = any(
+            pid not in self.accepted
+            or counts[pid] != 1
+            or by_id[pid].model_dump() != self.accepted[pid].model_dump()
+            for pid in by_id.keys() - new.keys()
+        )
+        if not errors and (isinstance(batch, _PartialBatch) or unexpected):
             pending = [pid for pid in self.index if pid not in self.accepted]
             return f"Unexpected post IDs. Return exactly these posts: {pending}."
 

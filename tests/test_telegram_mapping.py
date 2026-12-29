@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from telethon import types
@@ -12,6 +12,7 @@ PEER = types.PeerChannel(37)
 
 
 def test_maps_entities_forward_source_and_raw_counters() -> None:
+    original = datetime(2026, 12, 1, 2, 45, tzinfo=timezone(timedelta(hours=3)))
     message = types.Message(
         id=19,
         peer_id=PEER,
@@ -23,7 +24,9 @@ def test_maps_entities_forward_source_and_raw_counters() -> None:
             types.MessageEntityTextUrl(3, 4, "https://t.me/news"),
             types.MessageEntityMention(8, 6),
         ],
-        fwd_from=types.MessageFwdHeader(date=NOW, from_id=types.PeerChannel(45)),
+        fwd_from=types.MessageFwdHeader(
+            date=original, from_id=types.PeerChannel(45), channel_post=7
+        ),
     )
 
     item = history_item(message)
@@ -39,6 +42,10 @@ def test_maps_entities_forward_source_and_raw_counters() -> None:
     assert item.message.forwards is None
     assert item.message.is_forwarded
     assert item.message.forward_channel_id == 45
+    assert item.message.forward_message_id == 7
+    assert item.message.forward_published_at == NOW - timedelta(minutes=15)
+    assert item.message.forward_published_at.tzinfo == UTC
+    assert item.message.published_at == NOW
 
 
 def test_poll_preserves_text_and_entities_per_option() -> None:
@@ -88,6 +95,27 @@ def test_hidden_source_is_not_guessed_from_a_forward_name() -> None:
     assert snapshot is not None and snapshot.is_forwarded
     assert snapshot.forward_channel_id is None
     assert snapshot.forward_name == "Press"
+    assert snapshot.forward_published_at == NOW
+    assert snapshot.forward_message_id is None
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        types.MessageFwdHeader(date=None, from_id=types.PeerChannel(45)),
+        types.MessageFwdHeader(
+            date=NOW.replace(tzinfo=None), from_id=types.PeerChannel(45), channel_post=0
+        ),
+        types.MessageFwdHeader(date=None, from_id=types.PeerUser(45), channel_post=7),
+        types.MessageFwdHeader(date=None, saved_from_msg_id=7, saved_date=NOW),
+    ],
+)
+def test_missing_forward_details_stay_unknown(header: types.MessageFwdHeader) -> None:
+    raw = types.Message(id=14, peer_id=PEER, date=NOW, fwd_from=header)
+    snapshot = history_item(raw).message
+    assert snapshot is not None and snapshot.is_forwarded
+    assert snapshot.forward_message_id is None
+    assert snapshot.forward_published_at is None
 
 
 def test_skip_service_events_and_deleted_messages_but_keep_their_ids() -> None:

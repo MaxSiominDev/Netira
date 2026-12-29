@@ -1,7 +1,9 @@
 import re
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from html import escape
 
+from .comparison import channel_names
 from .dataset import Record
 
 SECTIONS = (
@@ -97,6 +99,12 @@ def _plain(value: str) -> str:
     return re.sub(r"([\\`*_{}\[\]<>|~#!])", r"\\\1", text)
 
 
+def _timestamp(value: str) -> str:
+    return (
+        datetime.fromisoformat(value).astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+    )
+
+
 def _date_range(dates: Iterable[str]) -> str:
     days = sorted(set(dates))
     return (days[0] if len(days) == 1 else f"{days[0]} / {days[-1]}") + " UTC"
@@ -105,6 +113,8 @@ def _date_range(dates: Iterable[str]) -> str:
 def _number(value: float | None) -> str:
     if value is None:
         return "?"
+    if 0 < value < 0.01:
+        return "<0.01"
     return f"{value:.2f}".rstrip("0").rstrip(".")
 
 
@@ -113,7 +123,10 @@ class _Report:
         self.data = data
         self.translations = translations
         self.cited: dict[str, None] = {}
-        self.names = {c["channel_id"]: _plain(c["title"]) for c in data["channels"]}
+        self.titles = {c["channel_id"]: _plain(c["title"]) for c in data["channels"]}
+        self.names = {
+            cid: _plain(name) for cid, name in channel_names(data["channels"]).items()
+        }
         self.selection_refs = {
             key
             for lead in data["discovery"]
@@ -180,7 +193,7 @@ class _Report:
                 self.t(demo[k]) for k in ("source", "selection", "analysis")
             )
         source = channels[0]
-        identity = [self.t("Channel"), self.names[source["channel_id"]]]
+        identity = [self.t("Channel"), self.titles[source["channel_id"]]]
         username = (source["username"] or "").lstrip("@")
         if username and username.lower() != run["seed"].lstrip("@").lower():
             identity.append("@" + _plain(username))
@@ -257,7 +270,7 @@ class _Report:
             yield self.t("No selected channels.")
         for choice in selected:
             target = _plain(choice["target"])
-            channel = self.names.get(choice["resolved_channel_id"])
+            channel = self.titles.get(choice["resolved_channel_id"])
             if channel:
                 target = f"{channel} ({target})"
             status = self.t((choice["outcome"] or "pending").title())
@@ -294,7 +307,14 @@ class _Report:
             by_post: dict[int | None, str] = {}
             for key in edge["evidence_ids"]:
                 by_post.setdefault(self.data["evidence"][key]["post_id"], key)
+            description = by_post.pop(None, None)
             examples = list(by_post.values())[:2]
+            kind = self.t(edge["kind"].title())
+            if by_post:
+                kind += f" × {len(by_post)}"
+            if description:
+                kind += " · " + self.t("Description")
+                examples.append(description)
             note = "" if edge["verified"] else " · " + self.t("Unverified handle")
             pair = pairs.get((edge["channel_id"], target_id))
             if (
@@ -307,7 +327,7 @@ class _Report:
                     f" · {pair['mentions']} {self.t('with mentions')}"
                 )
                 examples = pair["evidence_ids"]
-            yield f"- {self.names[edge['channel_id']]} → {target} · {self.t(edge['kind'].title())} × {len(by_post)}{note} {self.refs(examples)}"
+            yield f"- {self.names[edge['channel_id']]} → {target} · {kind}{note} {self.refs(examples)}"
 
     def observations(self) -> Iterable[str]:
         yield "## " + self.t(SECTIONS[2])
@@ -437,6 +457,8 @@ class _Report:
                 yield self.t(reason)
 
     def translation(self, item: Record) -> str:
+        if item.get("language") != "en" and not item.get("translation"):
+            return ""
         source = item.get("translation") or item.get("quote") or item.get("term")
         if not source or not (item.get("translation") or source in self.translations):
             return ""
@@ -481,6 +503,17 @@ class _Report:
                 )
         yield from flagged or [self.t("No flagged findings.")]
 
+    def _forward_source(self, message: Record) -> str:
+        channel = message["forward_channel_id"]
+        parts = [f"ID {channel}"]
+        if channel in self.titles:
+            parts.insert(0, self.titles[channel])
+        if original := message.get("forward_message_id"):
+            parts.append(f"{self.t('Message')} {original}")
+        if published := message.get("forward_published_at"):
+            parts.append(_timestamp(published))
+        return self.t("Forwarded from") + " " + " · ".join(parts)
+
     def evidence(self) -> Iterable[str]:
         yield "## " + self.t(SECTIONS[5])
         yield self.t(LIMITS)
@@ -492,10 +525,13 @@ class _Report:
                 label = "Seed description" if e["channel_id"] == seed else "Description"
                 address += f" · {self.t(label)}"
             else:
-                field = self.t(e["field"].replace("_", " ").capitalize())
-                date = self.messages[e["channel_id"], e["message_id"]]["published_at"][
-                    :10
-                ]
+                message = self.messages[e["channel_id"], e["message_id"]]
+                date = _timestamp(message["published_at"])
+                field = (
+                    self._forward_source(message)
+                    if e["kind"] == "forward"
+                    else self.t(e["field"].replace("_", " ").capitalize())
+                )
                 address += f" · {date} · {self.t('Post')} {e['post_id']} · {self.t('Message')} {e['message_id']} · {field}"
                 if e["answer_index"] is not None:
                     address += f" [{e['answer_index']}]"
@@ -518,6 +554,8 @@ class _Report:
                 body = _plain(e["target"])
             if e["kind"] == "link":
                 body += f" → `t.me/{e['target']}`"
+            elif e["kind"] == "mention":
+                body += f" → `@{e['target']}`"
             yield f'<a id="{key.lower()}"></a>**{key}** · {address} · {body}{self.translation(e)}'
 
     def render(self) -> str:

@@ -3,7 +3,7 @@ import json
 import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import UUID
@@ -15,6 +15,7 @@ from netira.ai.client import LLMClient, ModelRequest, ModelResponse, ToolCall
 from netira.ai.errors import ModelError
 from netira.analysis.pipeline import AnalysisPipeline
 from netira.analysis.profile import RecurringTerm
+from netira.analysis.selection import resolutions
 from netira.config import Settings
 from netira.domain import (
     ChannelSnapshot,
@@ -191,6 +192,8 @@ def _pipeline(store: RunStore, settings: Settings, model: Model) -> AnalysisPipe
                         "Station 7 update",
                         is_forwarded=True,
                         forward_channel_id=22,
+                        forward_message_id=7,
+                        forward_published_at=NOW - timedelta(minutes=15),
                         views=5,
                     ),
                 ),
@@ -456,7 +459,7 @@ def test_export_preserves_original_term_matches(
         language="en",
         translation=None,
     )
-    evidence = _Evidence()
+    evidence = _Evidence([channel], {}, rules_version=version)
     matches = _terms(channel, {"closed": term}, evidence, rules_version=version)
     assert tuple(evidence.items[k]["post_id"] for k in matches["closed"]) == post_ids
 
@@ -772,7 +775,12 @@ def test_export_preserves_original_candidate_order(
         description="t.me/alpha,t.me/bravo t.me/charlie✅ t.me/delta🇺🇸 @listed",
     )
     discovery, edges = _network(
-        [seed], None, {}, _Evidence(), [], rules_version=version
+        [seed],
+        None,
+        {},
+        _Evidence([seed], {}, rules_version=version),
+        [],
+        rules_version=version,
     )
     assert [row["target"] for row in discovery] == targets
     assert [edge["target"] for edge in edges] == targets
@@ -852,7 +860,8 @@ def test_matched_forward_uses_the_collected_direction_and_delay() -> None:
     assert other["evidence_ids"] == ["E1", "E4"]
     data["observations"] = [pair, other]
     assert pair["interpretation"] not in list(export._strings(data))
-    assert invented in list(export._strings(data, summary))
+    assert invented in list(export._strings(data, summary, rules_version=7))
+    assert invented not in list(export._strings(data, summary, rules_version=8))
     assert invented not in list(export._strings(data))
     assert invented not in render_markdown(data, {})
     assert "[E5](#e5)" in next(
@@ -894,3 +903,188 @@ def test_old_translation_batches_still_work_after_removing_an_invented_delay(
     assert len(result.files) == 5
     for path in result.files:
         assert claim not in path.read_text(encoding="utf-8")
+
+
+def test_expression_uses_cited_terms_and_disambiguates_identical_titles() -> None:
+    data = json.loads((SNAPSHOTS / "dataset.json").read_bytes())
+    for channel in data["channels"]:
+        channel["title"] = "News"
+    for key in ("E9", "E10", "E11", "E12"):
+        data["evidence"][key]["term"] = "תחנה"
+    item = Observation(
+        kind="shared_expression",
+        evidence_ids=("E9", "E10", "E11", "E12"),
+        interpretation="Other channels discuss a different term.",
+    )
+    summary = Summary(status="completed", observations=(item,))
+    (record,) = export._observations(data, summary)
+    assert record["interpretation"] == '"תחנה" · Channels · News (11), News (22)'
+    assert record["evidence_ids"] == list(item.evidence_ids)
+
+
+@pytest.mark.parametrize("version", [7, 8])
+def test_shared_expression_reuses_translation_cache_without_publishing_old_claim(
+    store: RunStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: int
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model()
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    config = store.analysis.load_config(run.id)
+    assert config
+    old = config.model_copy(update={"rules_version": version})
+    monkeypatch.setattr(store.analysis, "load_config", lambda run_id: old)
+    item = Observation(
+        kind="shared_expression",
+        evidence_ids=("E9", "E10", "E11", "E12"),
+        interpretation="Relay and South Gate repeatedly mention Station 8.",
+    )
+    saved = Summary(status="completed", observations=(item,))
+    monkeypatch.setattr(export, "load_summary", lambda *args: saved)
+    data = build_dataset(store, run.id)
+    data["observations"] = []
+    # Earlier versions included this prose between category names and selection reasons
+    texts = list(dict.fromkeys(export._strings(data)))
+    texts.insert(texts.index("Repeated forwards."), item.interpretation)
+    fields = {f"f{i}": text for i, text in enumerate(texts, 1)}
+    asyncio.run(translate(store, run.id, settings, model.open, "he", fields))
+    calls = model.calls
+    result = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    assert not result.errors
+    assert model.calls == calls
+    assert len(result.files) == 5
+    for path in result.files:
+        assert "South Gate" not in path.read_text(encoding="utf-8")
+    dataset = json.loads((result.directory / "dataset.json").read_bytes())
+    (record,) = dataset["observations"]
+    assert record["interpretation"] == '"Station 7" · Channels · Relay, North Gate'
+    assert record["interpretation"] not in list(export._strings(dataset))
+    for ext in ("html", "md"):
+        localized = (result.directory / f"report.he.{ext}").read_text(encoding="utf-8")
+        assert f"{model.translation_prefix}Channels · Relay, North Gate" in localized
+
+
+def test_expression_distinguishes_a_channel_from_an_uncited_namesake() -> None:
+    data = json.loads((SNAPSHOTS / "dataset.json").read_bytes())
+    data["channels"].append({"channel_id": 33, "title": "RELAY", "posts": []})
+    item = Observation(
+        kind="shared_expression",
+        evidence_ids=("E9", "E10", "E11", "E12"),
+        interpretation="Shared expression.",
+    )
+    summary = Summary(status="completed", observations=(item,))
+    (record,) = export._observations(data, summary)
+    assert record["interpretation"] == '"Station 7" · Channels · Relay (11), North Gate'
+
+
+def test_ambiguous_username_does_not_imply_a_link_to_the_forward_source() -> None:
+    message = MessageSnapshot(
+        1, NOW, "Via @example", is_forwarded=True, forward_channel_id=22
+    )
+    seed = ChannelSnapshot(11, NOW, "Relay", posts=(PostSnapshot((message,)),))
+    first = ChannelSnapshot(22, NOW, "News", "example")
+    second = ChannelSnapshot(33, NOW, "Other", "@Example")
+    for a, b in ((first, second), (second, first)):
+        evidence = _Evidence([seed, a, b], {}, rules_version=9)
+        _, edges = _network([seed, a, b], None, {}, evidence, [], rules_version=9)
+        forward, mention = edges
+        assert forward["target_channel_id"] == 22
+        assert mention["target_channel_id"] is None
+        assert evidence.items[mention["evidence_ids"][0]]["target_channel_id"] is None
+        for owner in (a, b):
+            key = evidence.add(owner, "topic", 1, 1, "message_text")
+            assert evidence.items[key]["url"] is None
+
+
+@pytest.mark.parametrize("history_failed", [False, True])
+def test_resolved_alias_invalidates_a_stale_post_url(
+    store: RunStore, history_failed: bool
+) -> None:
+    run = store.create_run("@relay")
+    seed = ChannelSnapshot(11, NOW, "Relay", description="@example")
+    old = ChannelSnapshot(22, NOW, "Old", "example")
+    current = ChannelSnapshot(33, NOW, "Current", "other")
+    for step_id, channel in [
+        (run.seed_step_id, seed),
+        (store.add_selected_step(run.id, "id:22").id, old),
+        (store.add_selected_step(run.id, "example").id, current),
+    ]:
+        attempt = store.start_step(step_id)
+        store.bind_channel(attempt, channel.channel_id)
+        if history_failed and channel is current:
+            store.fail_collection(attempt, "HISTORY_STALLED")
+        else:
+            store.complete_collection(attempt, channel)
+
+    resolved = {r.step.target: r for r in resolutions(store.list_steps(run.id))}
+    channels = [seed, old] if history_failed else [seed, old, current]
+    evidence = _Evidence(channels, resolved, rules_version=9)
+    _, edges = _network(channels, None, resolved, evidence, [], rules_version=9)
+    assert edges[0]["target_channel_id"] == (None if history_failed else 33)
+    stale = evidence.add(old, "topic", 5, 5, "message_text")
+    assert evidence.items[stale]["url"] is None
+    if not history_failed:
+        fresh = evidence.add(current, "topic", 5, 5, "message_text")
+        assert evidence.items[fresh]["url"] == "https://t.me/other/5"
+
+
+@pytest.mark.parametrize(
+    "kind", ["shared_topic", "contrasting_stances", "shared_endorsement"]
+)
+def test_comparison_does_not_assign_uncited_or_reversed_stances(kind: str) -> None:
+    data = json.loads((SNAPSHOTS / "dataset.json").read_bytes())
+    claim = "Both channels endorse the closure claim."
+    if kind == "shared_endorsement":
+        data["evidence"]["E1"]["stance"] = "endorsement"
+        data["channels"][0]["posts"][1]["findings"][0]["stance"] = "endorsement"
+        claim = "Both channels reject the claim."
+    if kind == "contrasting_stances":
+        data["evidence"]["E1"]["stance"] = "rejection"
+        data["channels"][0]["posts"][1]["findings"][0]["stance"] = "rejection"
+        claim = "Relay endorses the claim and North Gate rejects it."
+    item = Observation.model_validate(
+        {
+            "kind": kind,
+            "evidence_ids": ("E1", "E3"),
+            "interpretation": claim,
+        }
+    )
+    summary = Summary(status="completed", observations=(item,))
+    (result,) = export._observations(data, summary)
+    assert claim not in result["interpretation"]
+    assert result["evidence_ids"] == ["E1", "E3"]
+    if kind == "shared_endorsement":
+        assert result["interpretation"].count(" · Endorsement · ") == 2
+    if kind == "contrasting_stances":
+        assert "Relay #2 · Rejection" in result["interpretation"]
+        assert "North Gate #2 · Endorsement" in result["interpretation"]
+
+
+@pytest.mark.parametrize("local", [True, False])
+def test_term_translation_belongs_to_the_channel_that_provided_it(
+    store: RunStore, tmp_path: Path, local: bool
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model()
+    turns = list(model.turns)
+    first, second = json.loads(_profile(False)), json.loads(_profile(True))
+    first["terms"] = [{"term": "STATION 7", "language": "de", "translation": "Stop 7"}]
+    if not local:
+        second["terms"] = []
+    turns[turns.index(_profile(False))] = json.dumps(first)
+    turns[turns.index(_profile(True))] = json.dumps(second)
+    model.turns = iter(turns)
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    assert run.status == RunStatus.COMPLETED
+    data = build_dataset(store, run.id)
+    terms = [e for e in data["evidence"].values() if e["kind"] == "term"]
+    assert len(terms) == 4
+    for term in terms:
+        if term["channel_id"] == 11:
+            assert term["translation"] == "Stop 7"
+        else:
+            assert term["translation"] is None
+            assert term["language"] == ("en" if local else "und")
+            if local:
+                assert term["term"] == "Station 7"

@@ -2,7 +2,9 @@ import re
 from collections import defaultdict
 from collections.abc import Iterator
 from functools import partial
+from itertools import groupby
 
+from netira.analysis import RULES_VERSION
 from netira.domain import ChannelSnapshot, MessageEntity, MessageSnapshot
 from netira.domain.candidate import Candidate, Reference, ReferenceOrigin, is_handle
 
@@ -30,12 +32,16 @@ _V7_SEPARATORS = _SEPARATORS + "|" + _QUOTES + _SYMBOLS
 _CLOSING_BRACKETS = ")]}）】」"
 _REGIONAL_INDICATORS = r"\U0001f1e6-\U0001f1ff"
 _DIRECTION_MARKS = "\u200e\u200f\u061c"
-_TOKEN = _token_pattern(
+_V8_SEPARATORS = (
     _V7_SEPARATORS
     + re.escape(_CLOSING_BRACKETS)
     + _REGIONAL_INDICATORS
     + _DIRECTION_MARKS
 )
+_PATH_SEPARATORS = _V8_SEPARATORS + "：；؟"
+TELEGRAM_PATH_BEFORE_SEPARATOR = _BOUNDARY + rf"{_PUBLIC_PATH}(?=[{_PATH_SEPARATORS}])"
+_TOKEN = _token_pattern(_PATH_SEPARATORS)
+_V8_TOKEN = _token_pattern(_V8_SEPARATORS)
 _V7_TOKEN = _token_pattern(_V7_SEPARATORS)
 _V6_TOKEN = _token_pattern(_SEPARATORS)
 _LEGACY_TOKEN = re.compile(_BOUNDARY + _URL_OR_MENTION, re.IGNORECASE)
@@ -74,7 +80,12 @@ _SERVICE_ROUTES = {
 
 
 def entity_spans(
-    text: str, entities: tuple[MessageEntity, ...]
+    text: str,
+    entities: tuple[MessageEntity, ...],
+    *,
+    kinds: frozenset[str] = frozenset(
+        {"url", "text_url", "mention", "mention_name", "email"}
+    ),
 ) -> Iterator[tuple[int, int, MessageEntity]]:
     if not entities:
         return
@@ -88,7 +99,7 @@ def entity_spans(
 
     covered = 0
     for entity in sorted(entities, key=lambda e: e.offset):
-        if entity.kind not in {"url", "text_url", "mention", "mention_name", "email"}:
+        if entity.kind not in kinds:
             continue
         start = indexes.get(entity.offset)
         end = indexes.get(entity.offset + entity.length)
@@ -107,6 +118,8 @@ def _tokens(
         pattern, trailing = _V6_TOKEN, _V6_TRAILING
     elif rules_version == 7:
         pattern, trailing = _V7_TOKEN, _V7_TRAILING
+    elif rules_version == 8:
+        pattern, trailing = _V8_TOKEN, _V7_TRAILING + _DIRECTION_MARKS
     else:
         pattern, trailing = _TOKEN, _V7_TRAILING + _DIRECTION_MARKS
 
@@ -171,17 +184,26 @@ def _references(
         for message in post.messages:
             source = message.forward_channel_id
             if source is not None:
+                context = message.text
+                origin: ReferenceOrigin = "message"
+                if (
+                    rules_version >= 9
+                    and message.poll
+                    and not (context and context.strip())
+                ):
+                    context = message.poll.question.text
+                    origin = "poll_question"
                 yield (
                     f"id:{source}",
                     Reference(
                         kind="forward",
-                        origin="message",
+                        origin=origin,
                         value=source,
                         source_channel_id=snapshot.channel_id,
                         timestamp=message.published_at,
                         post_id=post_id,
                         message_id=message.message_id,
-                        excerpt=message.text[:120] if message.text else None,
+                        excerpt=context[:120] if context else None,
                     ),
                 )
             if message.text:
@@ -216,7 +238,7 @@ def _references(
 
 
 def extract_candidates(
-    snapshot: ChannelSnapshot, *, rules_version: int = 8
+    snapshot: ChannelSnapshot, *, rules_version: int = RULES_VERSION
 ) -> tuple[Candidate, ...]:
     own_id = f"id:{snapshot.channel_id}"
     own_handle = (snapshot.username or "").removeprefix("@").casefold()
@@ -224,4 +246,26 @@ def extract_candidates(
     for target, reference in _references(snapshot, rules_version=rules_version):
         if target != own_id and target != own_handle:
             grouped[target].append(reference)
+
+    # The first forward per post is the example in the network report. Keep
+    # candidate order, text references and older runs in their original order
+    if rules_version >= 9:
+        ranks = {
+            m.message_id: m.forward_evidence_rank
+            for post in snapshot.posts
+            if len(post.messages) > 1
+            for m in post.messages
+            if m.forward_evidence_rank
+        }
+        for target, refs in grouped.items():
+            if ranks and refs[0].kind == "forward":
+                grouped[target] = [
+                    ref
+                    for _, album in groupby(refs, key=lambda r: r.post_id)
+                    for ref in sorted(
+                        album,
+                        key=lambda r: ranks.get(r.message_id or 0, ()),
+                        reverse=True,
+                    )
+                ]
     return tuple(Candidate(target, tuple(refs)) for target, refs in grouped.items())

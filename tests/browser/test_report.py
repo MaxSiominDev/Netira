@@ -102,6 +102,34 @@ def test_network_and_citations(
     expect(dialog.locator("mark")).to_contain_text("@external")
 
 
+def test_alias_of_the_seed_does_not_count_as_an_external_channel(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    dataset["relationships"][1]["target_channel_id"] = 11
+    dataset["evidence"]["E7"]["target_channel_id"] = 11
+    open_report(page, tmp_path, dataset)
+    expect(page.locator("#network .legend")).to_contain_text("Outside the sample · 1")
+
+
+@pytest.mark.parametrize("key, target", [("E7", "station"), ("E8", "external")])
+def test_mention_dialog_identifies_the_target_in_a_shared_excerpt(
+    page: Page, tmp_path: Path, dataset: dict[str, Any], key: str, target: str
+) -> None:
+    text = "Report from @station and @external"
+    channel = dataset["channels"][0]
+    channel["description"] = text
+    poll = channel["posts"][2]["messages"][0]["poll"]
+    poll["answers"][0]["text"] = text
+    dataset["evidence"][key]["quote"] = text
+    open_report(page, tmp_path, dataset)
+    page.get_by_role("button", name="Table").click()
+    page.locator(".linkrow").filter(has_text=target).click()
+    dialog = page.get_by_role("dialog")
+    dialog.locator(".snippet").click()
+    expect(dialog).to_contain_text(f"→ @{target}")
+    expect(dialog.locator("mark")).to_have_text(text)
+
+
 def test_album_and_profile(page: Page, tmp_path: Path, dataset: dict[str, Any]) -> None:
     open_report(page, tmp_path, dataset)
     page.locator("#chart .node").last.press("Space")
@@ -329,6 +357,21 @@ def test_partial_run_with_missing_analysis(
     expect(page.locator(".lead")).to_have_text("Summary unavailable")
     expect(page.locator(".heatmap .cell").first).to_be_disabled()
     expect(page.locator(".heatmap .cell").last).to_be_enabled()
+
+
+def test_matching_text_in_another_language_does_not_inherit_a_translation(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    dataset["forwarding"] = []
+    dataset["evidence"]["E1"]["language"] = "de"
+    open_report(page, tmp_path, dataset, "es", {"Station 7": "Estación 7"})
+    dialog = page.get_by_role("dialog")
+    page.locator(".lead .cite").first.click()
+    expect(dialog.locator("mark")).to_have_text("Station 7")
+    expect(dialog).not_to_contain_text("Estación 7")
+    page.keyboard.press("Escape")
+    page.locator(".lead .cite").last.click()
+    expect(dialog).to_contain_text("Estación 7")
 
 
 def test_translated_topic_report_treats_untrusted_data_as_text(
@@ -686,3 +729,99 @@ def test_masked_link_keeps_visible_label_and_normalized_target(
     expect(dialog.locator("mark")).to_have_text("@station")
     expect(dialog).to_contain_text("t.me/library")
     expect(dialog).not_to_contain_text("?single")
+
+
+def test_forward_details_in_post_dialog(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    message = dataset["channels"][0]["posts"][1]["messages"][0]
+    message.update(forward_message_id=7, forward_published_at="2025-12-31T23:45:00Z")
+    open_report(page, tmp_path, dataset)
+    page.get_by_role("button", name="E5", exact=True).first.click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.locator("mark")).to_have_text("Station 7 update")
+    expect(dialog).to_contain_text("2026-01-01 00:00:00 UTC")
+    expect(dialog).to_contain_text(
+        "Forwarded from North Gate · ID 22 · Message 7 · 2025-12-31 23:45:00 UTC"
+    )
+
+
+def test_forwarded_poll_highlights_the_question_only(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    message = dataset["channels"][0]["posts"][1]["messages"][0]
+    question = "Station 7 update?"
+    message.update(
+        text=None,
+        poll={"question": {"text": question}, "answers": [{"text": question}]},
+    )
+    dataset["evidence"]["E5"]["quote"] = question
+    open_report(page, tmp_path, dataset)
+    page.get_by_role("button", name="E5", exact=True).first.click()
+    blocks = page.get_by_role("dialog").locator("blockquote")
+    expect(blocks.first.locator("mark")).to_have_text(question)
+    expect(blocks.last.locator("mark")).to_have_count(0)
+
+
+def test_network_and_dialog_distinguish_channels_with_the_same_title(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    for channel in dataset["channels"]:
+        channel["title"] = "Central News Network"
+    open_report(page, tmp_path, dataset)
+    lead = page.locator(".lead")
+    expect(lead).to_contain_text("Central News Network (11)")
+    expect(lead).to_contain_text("Forwarded from Central News Network (22)")
+    expect(page.locator("#chart .node").first).to_contain_text("ID 11")
+    expect(page.locator("#chart .node").last).to_contain_text("ID 22")
+    lead.get_by_role("button", name="E5", exact=True).click()
+    expect(page.get_by_role("dialog")).to_contain_text("Central News Network (11)")
+    assert dataset["channels"][0]["title"] == "Central News Network"
+
+
+def test_profile_preserves_small_positive_rates(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    dataset["channels"][1]["metrics"].update(
+        average_posts_per_day=2 / 748, forwards_per_1000_views=1000 / 500000
+    )
+    open_report(page, tmp_path, dataset)
+    page.locator("#chart .node").last.press("Space")
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("Posts per day · <0.01")
+    expect(dialog).to_contain_text("Forwards per 1,000 views · <0.01")
+
+
+def test_description_is_separate_from_post_counts(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    edge = dataset["relationships"][2]
+    edge.update(target_channel_id=22, evidence_ids=["E8", "E7"])
+    open_report(page, tmp_path, dataset)
+    graph = page.locator("#chart .edge").last
+    expect(graph.locator("text")).to_have_text("1?")
+    expect(graph.locator("title")).to_contain_text("Description")
+    graph.press("Enter")
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("Distinct posts · 1 · References · 2")
+    expect(dialog.locator(".snippet")).to_have_count(2)
+
+
+def test_failed_leads_show_their_own_error_code(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    errors = {"station": "CHANNEL_PRIVATE", "external": "CHANNEL_NOT_FOUND"}
+    for lead in dataset["discovery"][1:]:
+        lead.update(
+            selected=True, outcome="unavailable", error_code=errors[lead["target"]]
+        )
+    open_report(page, tmp_path, dataset)
+    page.get_by_role("button", name="Table").click()
+    for target, code in errors.items():
+        row = page.locator(".linkrow").filter(has_text=target)
+        if target == "external":
+            expect(row).to_contain_text("Description")
+        row.click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text(code)
+        page.keyboard.press("Escape")

@@ -88,9 +88,7 @@ def check_evidence(case: Case, post: PostClassification | None) -> Evidence:
         fields = {s.source_id: s for s in sources(case.snapshot(post.post_id))}
         for finding in post.findings:
             key = (finding.category_id, finding.stance)
-            if evidence_error(
-                finding.evidence, fields, endorsement=finding.stance == "endorsement"
-            ):
+            if evidence_error(finding.evidence, fields, stance=finding.stance):
                 invalid.append(key)
             elif key in anchors and all(
                 any(anchor in c.quote for c in finding.evidence)

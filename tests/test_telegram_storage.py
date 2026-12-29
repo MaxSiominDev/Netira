@@ -25,7 +25,8 @@ from netira.storage import BudgetExhaustedError, StateError, open_store
 OBSERVED = datetime(2026, 12, 12, tzinfo=UTC)
 
 
-def test_upgrade_preserves_a_phase_two_observation(tmp_path: Path) -> None:
+@pytest.mark.parametrize("revision", ["0001_collection", "0005_reporting"])
+def test_upgrade_preserves_an_old_forward(tmp_path: Path, revision: str) -> None:
     path = tmp_path / "netira.sqlite3"
     engine = create_engine(URL.create("sqlite", database=str(path)))
     run_id = uuid4()
@@ -33,9 +34,10 @@ def test_upgrade_preserves_a_phase_two_observation(tmp_path: Path) -> None:
         with engine.begin() as conn:
             config = Config(attributes={"connection": conn})
             config.set_main_option("script_location", "netira.storage:migrations")
-            command.upgrade(config, "0001_collection")
+            command.upgrade(config, revision)
             conn.exec_driver_sql(
-                "INSERT INTO runs VALUES (?, '@news', 50, 'COMPLETED', ?)",
+                """INSERT INTO runs (id, seed_input, post_limit, status, created_at)
+                VALUES (?, '@news', 50, 'COMPLETED', ?)""",
                 (run_id.hex, OBSERVED.date().isoformat()),
             )
             conn.exec_driver_sql("INSERT INTO channels VALUES (123)")
@@ -55,8 +57,8 @@ def test_upgrade_preserves_a_phase_two_observation(tmp_path: Path) -> None:
             conn.exec_driver_sql(
                 """INSERT INTO message_snapshots
                 (channel_snapshot_id, message_id, first_message_id, position,
-                 published_at, text, is_forwarded, entities)
-                VALUES (1, 7, 7, 0, ?, 'Original', 0, '[]')""",
+                 published_at, text, is_forwarded, forward_channel_id, entities)
+                VALUES (1, 7, 7, 0, ?, 'Original', 1, 45, '[]')""",
                 (OBSERVED.date().isoformat(),),
             )
     finally:
@@ -68,7 +70,11 @@ def test_upgrade_preserves_a_phase_two_observation(tmp_path: Path) -> None:
         assert run.telegram_request_limit == 60
         assert run.telegram_requests_used == 0
         snapshot = store.load_channel_snapshot(run_id, 123)
-        assert snapshot.posts[0].messages == (MessageSnapshot(7, OBSERVED, "Original"),)
+        assert snapshot.posts[0].messages == (
+            MessageSnapshot(
+                7, OBSERVED, "Original", is_forwarded=True, forward_channel_id=45
+            ),
+        )
     with closing(sqlite3.connect(path)) as db:
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         with pytest.raises(sqlite3.IntegrityError):

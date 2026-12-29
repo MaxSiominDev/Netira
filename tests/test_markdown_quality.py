@@ -22,6 +22,38 @@ def test_seed_shows_resolved_channel_before_summary(
     assert rf"Channel · News \[local\] · {alias}ID 11" in header
 
 
+def test_quote_translation_requires_an_english_source_or_explicit_translation() -> None:
+    data = json.loads(SNAPSHOT.read_bytes())
+    data["evidence"]["E1"]["language"] = "de"
+    data["evidence"]["E2"].update(language="de", translation="Station Seven")
+    translations = {
+        "Station 7": "Estación 7",
+        "Station Seven": "Estación siete",
+        "Station 7 update": "Wrong context",
+    }
+    lines = render_markdown(data, translations).splitlines()
+
+    def citation(key: str) -> str:
+        return next(line for line in lines if line.startswith(f'<a id="{key}">'))
+
+    assert "Estación 7" not in citation("e1")
+    assert "Estación siete" in citation("e2")
+    assert "Estación 7" in citation("e3")
+    assert "Wrong context" not in citation("e5")
+
+
+def test_multiple_mentions_show_which_handle_each_citation_supports() -> None:
+    data = json.loads(SNAPSHOT.read_bytes())
+    text = "Report from @station and @external"
+    for edge in data["relationships"][1:]:
+        edge["target_channel_id"] = 22
+        ref = data["evidence"][edge["evidence_ids"][0]]
+        ref.update(quote=text, target_channel_id=22)
+    report = render_markdown(data, {})
+    for target in ("station", "external"):
+        assert f'"{text}" → `@{target}`' in report
+
+
 def test_forwarding_summary_distinguishes_matching_text_from_the_source() -> None:
     data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     data["forwarding"][0].update(mentions=1, evidence_ids=["E5", "E6", "E7"])
@@ -283,3 +315,62 @@ def test_clock_skew_keeps_dates_without_a_backwards_interval() -> None:
     assert "Observation period · Unknown" in report
     assert "Collected · 2025-12-30 UTC" in report
     assert "2026-01-01 / 2025-12-30" not in report
+
+
+def test_forward_citation_shows_both_timestamps_and_header_message_id() -> None:
+    data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    msg = data["channels"][0]["posts"][1]["messages"][0]
+    msg.update(forward_message_id=7, forward_published_at="2025-12-31T23:45:00Z")
+    lines = render_markdown(data, {}).splitlines()
+    forward = next(line for line in lines if line.startswith('<a id="e5">'))
+    assert "2026-01-01 00:00:00 UTC" in forward
+    assert (
+        "Forwarded from North Gate · ID 22 · Message 7 · 2025-12-31 23:45:00 UTC"
+        in forward
+    )
+    other = next(line for line in lines if line.startswith('<a id="e6">'))
+    assert "Forwarded from North Gate · ID 22" in other
+    assert "23:45:00" not in other
+
+
+def test_distinguishes_namesakes_in_network_and_citations() -> None:
+    data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    for channel in data["channels"]:
+        channel["title"] = "News"
+    text = render_markdown(data, {})
+    assert "News (11) → News (22)" in text
+    assert "Forwarded from News (22) [E5]" in text
+    assert "[News (11) · 2026" in text
+    assert "[News (22) · 2026" in text
+    assert "News (22) · ID 22" not in text
+
+
+def test_metrics_distinguish_small_positive_values_from_zero_and_missing() -> None:
+    data = json.loads(SNAPSHOT.read_bytes())
+    data["channels"][0]["metrics"].update(
+        average_posts_per_day=3 / 1000, forwards_per_1000_views=1000 / 500000
+    )
+    data["channels"][1]["metrics"].update(
+        average_posts_per_day=0.01, forwards_per_1000_views=0
+    )
+    report = render_markdown(data, {})
+    assert "Relay | 100 | <0.01 | 1/3 | 5 | 5 | 2/3 | <0.01" in report
+    assert "North Gate | ? | 0.01 | 0/2 | ? | ? | 0/2 | 0" in report
+
+
+@pytest.mark.parametrize("with_post", [False, True])
+def test_description_is_not_a_post_in_the_network(with_post: bool) -> None:
+    data = json.loads(SNAPSHOT.read_bytes())
+    edge = data["relationships"][2]
+    edge["target_channel_id"] = 22
+    if with_post:
+        edge["evidence_ids"].append("E7")
+    report = render_markdown(data, {})
+    line = next(
+        line for line in report.splitlines() if "→ North Gate · Mention" in line
+    )
+    assert "Description" in line and "[E8]" in line
+    if with_post:
+        assert "Mention × 1" in line and "[E7]" in line
+    else:
+        assert "×" not in line

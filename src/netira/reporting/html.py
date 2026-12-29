@@ -5,6 +5,8 @@ from importlib.resources import files
 from string import Template
 from typing import Any
 
+from .comparison import channel_names
+
 LABELS: tuple[str, ...] = (
     "Investigation report",
     "Print",
@@ -162,7 +164,12 @@ def render_html(
 
     # Even inert JSON can terminate a script element with a literal closing tag
     payload = json.dumps(
-        {"data": data, "language": language, "translations": translations},
+        {
+            "data": data,
+            "language": language,
+            "translations": translations,
+            "channelNames": channel_names(data["channels"]),
+        },
         ensure_ascii=False,
         allow_nan=False,
         separators=(",", ":"),

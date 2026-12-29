@@ -297,14 +297,11 @@ class AnalysisPipeline:
             if planned.error_code == "MODEL_CONTEXT_EXCEEDED":
                 continue
             batch = tuple(by_id[i] for i in pending)
-            progressed = False
 
             def checkpoint(progress: BatchResult, number: int = index) -> None:
-                nonlocal progressed
                 self._analysis.save_batch(
                     run_id, channel_id, number, progress, partial=True
                 )
-                progressed = True
 
             self._executor.require_budget(run_id)
             try:
@@ -318,11 +315,7 @@ class AnalysisPipeline:
                         on_progress=checkpoint,
                     )
             except (ModelError, BudgetExhaustedError) as exc:
-                code = _failure(exc)
-                if progressed and code == "MODEL_CONTEXT_EXCEEDED":
-                    # Resume starts a fresh conversation with fewer posts.
-                    code = "CORRECTION_CONTEXT_EXCEEDED"
-                self._analysis.fail_batch(run_id, channel_id, index, code)
+                self._analysis.fail_batch(run_id, channel_id, index, _failure(exc))
                 if _stop_model(exc):
                     raise
             else:

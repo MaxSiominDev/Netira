@@ -1,5 +1,6 @@
 import re
 from collections.abc import Iterable
+from datetime import UTC
 
 from telethon import types
 
@@ -78,6 +79,9 @@ def history_item(raw: types.TypeMessage) -> HistoryItem:
         )
     forward = raw.fwd_from
     origin = forward.from_id if forward else None
+    channel = origin.channel_id if isinstance(origin, types.PeerChannel) else None
+    original_id = forward.channel_post if forward and channel is not None else None
+    original_date = forward.date if forward else None
     message = MessageSnapshot(
         message_id=raw.id,
         published_at=raw.date,
@@ -85,8 +89,10 @@ def history_item(raw: types.TypeMessage) -> HistoryItem:
         views=raw.views,
         forwards=raw.forwards,
         is_forwarded=forward is not None,
-        forward_channel_id=origin.channel_id
-        if isinstance(origin, types.PeerChannel)
+        forward_channel_id=channel,
+        forward_message_id=original_id if original_id and original_id > 0 else None,
+        forward_published_at=original_date.astimezone(UTC)
+        if original_date is not None and original_date.utcoffset() is not None
         else None,
         forward_name=forward.from_name if forward else None,
         entities=_entities(raw.entities),

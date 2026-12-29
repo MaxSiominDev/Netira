@@ -2,6 +2,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, PositiveInt
 
+from netira.analysis import RULES_VERSION
 from netira.config import ConfigurationError, Settings
 from netira.taxonomy import Taxonomy
 
@@ -38,7 +39,7 @@ class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
             api=settings.llm_api,
             endpoint=settings.llm_endpoint,
             prompt_hashes=prompt_hashes(),
-            rules_version=8,
+            rules_version=RULES_VERSION,
             tool_round_limit=settings.llm_tool_round_limit,
             max_output_tokens=settings.llm_max_output_tokens,
         )

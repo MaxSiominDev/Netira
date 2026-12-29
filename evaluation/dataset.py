@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from netira.analysis import RULES_VERSION
 from netira.analysis.profile import Status
 from netira.analysis.summary import topic_excerpts
 from netira.domain import MessageSnapshot, PostSnapshot
@@ -75,7 +76,9 @@ class Dataset(BaseModel, extra="forbid", frozen=True):
                 raise ValueError(f"Missing labeled post in {group.id}")
         return self
 
-    def validate_taxonomy(self, taxonomy: Taxonomy, *, rules_version: int = 8) -> None:
+    def validate_taxonomy(
+        self, taxonomy: Taxonomy, *, rules_version: int = RULES_VERSION
+    ) -> None:
         categories = {c.id for c in taxonomy.categories if c.role == "narrative"}
         topic = taxonomy.analysis_mode == "topic"
         for case in self.cases:
@@ -96,7 +99,8 @@ class Dataset(BaseModel, extra="forbid", frozen=True):
                 )
                 expected = (
                     "unrelated"
-                    if rules_version < 7 or topic_excerpts(posts)
+                    if rules_version < 7
+                    or topic_excerpts(posts, rules_version=rules_version)
                     else "insufficient_evidence"
                 )
                 if group.status != expected:
