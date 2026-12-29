@@ -44,7 +44,8 @@ PROFILE = json.dumps(
     {
         "classification_status": "unrelated",
         "primary_category": None,
-        "supporting_post_ids": [1],
+        "topic_post_ids": [1],
+        "supporting_post_ids": [],
         "summary": {"first": "Public news.", "second": "No findings."},
         "terms": [],
         "shortfall_reason": "Short post.",
@@ -113,6 +114,34 @@ def test_same_profile_for_two_batch_sizes_and_private_references() -> None:
         assert "hidden-group" in render(run)
 
 
+@pytest.mark.parametrize("field", ["topic_post_ids", "supporting_post_ids"])
+def test_saved_profile_cannot_cite_posts_outside_its_sample(field: str) -> None:
+    data = execute(Script(GET, batch(1, 2), PROFILE)).model_dump()
+    data["profiles"]["hidden-group"][field] = [3]
+    with pytest.raises(ValueError, match="Profile does not match"):
+        Run.model_validate(data)
+
+
+def test_load_profile_saved_before_separate_topic_citations() -> None:
+    data = execute(Script(GET, batch(1, 2), PROFILE)).model_dump()
+    data["config"]["rules_version"] = 6
+    profile = data["profiles"]["hidden-group"]
+    profile["supporting_post_ids"] = profile.pop("topic_post_ids")
+    run = Run.model_validate(data)
+    saved = run.profiles["hidden-group"]
+    assert saved.topic_post_ids == ()
+    assert saved.supporting_post_ids == (1,)
+    assert "<strong>Sources</strong> hidden-0" in render(run)
+
+
+def test_evaluation_distinguishes_topic_and_assessment_citations() -> None:
+    run = execute(Script(GET, batch(1, 2), PROFILE))
+    run.profiles["hidden-group"].supporting_post_ids = (2,)
+    html = render(run)
+    assert "<strong>Topic sources</strong> hidden-0</p>" in html
+    assert "<strong>Assessment sources</strong> hidden-1</p>" in html
+
+
 def test_failed_correction_preserves_valid_siblings_and_skips_profile() -> None:
     run = execute(Script(GET, batch(1), batch()))
     assert set(run.posts) == {"hidden-0"}
@@ -152,7 +181,7 @@ def test_complete_holdout_through_production_tools_without_network() -> None:
     ids = {case.id: i for i, case in enumerate(dataset.cases, 1)}
     for group in dataset.scenarios:
         answer = json.loads(PROFILE)
-        answer["supporting_post_ids"] = [ids[group.posts[0]]]
+        answer["topic_post_ids"] = [ids[group.posts[0]]]
         turns.append(json.dumps(answer))
     script = Script(*turns)
     run = asyncio.run(

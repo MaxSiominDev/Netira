@@ -154,9 +154,9 @@ def test_matrix_opens_the_matching_stance(
 ) -> None:
     post = dataset["channels"][1]["posts"][0]
     source = dataset["evidence"]["E3"]
-    dataset["evidence"]["E13"] = dict(source, stance="rejection", quote="is closed")
+    dataset["evidence"]["E903"] = dict(source, stance="rejection", quote="is closed")
     post["findings"].insert(
-        0, dict(post["findings"][0], stance="rejection", evidence_ids=["E13"])
+        0, dict(post["findings"][0], stance="rejection", evidence_ids=["E903"])
     )
     open_report(page, tmp_path, dataset)
     page.get_by_role("button", name="Endorsement", exact=True).click()
@@ -395,10 +395,14 @@ def test_single_channel_summary_opens_profile_evidence(
     open_report(page, tmp_path, dataset)
     expect(page.locator("#coverage")).to_contain_text("Analyzed posts 2/3")
     lead = page.locator(".lead")
-    expect(lead).to_contain_text("Two posts discuss a closure.")
+    expect(lead).to_contain_text("The forwards provide updates on Station 7.")
     expect(page.locator("#network .legend")).to_contain_text("Only one channel")
-    lead.get_by_role("button", name="E1").click()
+    lead.get_by_role("button", name="E1", exact=True).click()
     expect(page.locator("mark")).to_have_text("Station 7")
+
+    page.keyboard.press("Escape")
+    lead.get_by_role("button", name="E13", exact=True).click()
+    expect(page.locator("mark")).to_have_text("Station 7 update")
 
     channel["profile"] = None
     dataset["issues"] = [{"stage": "profile", "code": "PROFILE_PENDING"}]
@@ -444,7 +448,7 @@ def test_explorer_opens_the_filtered_finding(
     dataset["taxonomy"]["categories"].append(
         dict(dataset["taxonomy"]["categories"][0], id="hours", name="Opening hours")
     )
-    dataset["evidence"]["E13"] = dict(
+    dataset["evidence"]["E903"] = dict(
         dataset["evidence"]["E3"],
         category_id="hours",
         stance="rejection",
@@ -456,24 +460,24 @@ def test_explorer_opens_the_filtered_finding(
             category_id="hours",
             stance="rejection",
             needs_review=True,
-            evidence_ids=["E13"],
+            evidence_ids=["E903"],
         )
     )
     open_report(page, tmp_path, dataset)
     rows = page.locator(".postrow")
     page.locator("#topic").select_option("hours")
-    expect(rows.locator(".ref")).to_have_text("E13")
+    expect(rows.locator(".ref")).to_have_text("E903")
     expect(rows).to_contain_text("Rejection")
     rows.click()
     expect(page.locator("mark")).to_have_text("is closed")
     page.keyboard.press("Escape")
     page.locator("#topic").select_option("")
     page.locator("#stance").select_option("rejection")
-    expect(rows.locator(".ref")).to_have_text("E13")
+    expect(rows.locator(".ref")).to_have_text("E903")
     page.locator("#query").fill("E3")
     expect(rows).to_have_count(0)
     page.locator("#allReview").click()
-    expect(rows.filter(has_text="is closed").locator(".ref")).to_have_text("E13")
+    expect(rows.filter(has_text="is closed").locator(".ref")).to_have_text("E903")
     page.locator("#stance").select_option("endorsement")
     expect(rows.filter(has_text="is closed")).to_have_count(0)
     page.locator("#stance").select_option("")
@@ -615,6 +619,7 @@ def test_neutral_topic_citation_opens_the_post(
             "second": "No narratives were identified.",
         },
     )
+    channel.pop("topic_evidence_ids")
     channel["supporting_evidence_ids"] = ["E1"]
     dataset["evidence"] = {"E1": dict(dataset["evidence"]["E1"], kind="topic")}
     open_report(page, tmp_path, dataset)
@@ -622,5 +627,23 @@ def test_neutral_topic_citation_opens_the_post(
     expect(lead).to_contain_text(
         "The posts describe Station 7. E1 No narratives were identified."
     )
-    lead.get_by_role("button", name="E1").click()
+    lead.get_by_role("button", name="E1", exact=True).click()
     expect(page.locator("mark")).to_have_text("Station 7")
+
+
+def test_masked_link_keeps_visible_label_and_normalized_target(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    dataset["evidence"]["E7"].update(
+        kind="link", target="library", value="https://t.me/Library/2?single"
+    )
+    dataset["relationships"][1].update(kind="link", target="library")
+    open_report(page, tmp_path, dataset)
+    page.get_by_role("button", name="Table").click()
+    page.locator(".linkrow").filter(has_text="library").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.locator(".snippet")).to_contain_text("t.me/library")
+    dialog.locator(".snippet").click()
+    expect(dialog.locator("mark")).to_have_text("@station")
+    expect(dialog).to_contain_text("t.me/library")
+    expect(dialog).not_to_contain_text("?single")

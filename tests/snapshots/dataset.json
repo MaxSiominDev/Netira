@@ -62,9 +62,13 @@
           2,
           1
         ],
+        "topic_post_ids": [
+          2,
+          1
+        ],
         "summary": {
-          "first": "Two posts discuss a closure.",
-          "second": "Both mention the same station."
+          "first": "The forwards provide updates on Station 7.",
+          "second": "The text does not establish support for early closure."
         },
         "terms": [
           {
@@ -100,6 +104,10 @@
       "supporting_evidence_ids": [
         "E1",
         "E2"
+      ],
+      "topic_evidence_ids": [
+        "E13",
+        "E14"
       ],
       "posts": [
         {
@@ -231,6 +239,10 @@
           2,
           1
         ],
+        "topic_post_ids": [
+          2,
+          1
+        ],
         "summary": {
           "first": "Two posts discuss a closure.",
           "second": "Both mention the same station."
@@ -272,6 +284,10 @@
       "supporting_evidence_ids": [
         "E3",
         "E4"
+      ],
+      "topic_evidence_ids": [
+        "E15",
+        "E16"
       ],
       "posts": [
         {
@@ -612,6 +628,54 @@
       "translation": null,
       "term": "Station 7",
       "method": "whole_term"
+    },
+    "E13": {
+      "channel_id": 11,
+      "kind": "topic",
+      "post_id": 2,
+      "message_id": 2,
+      "field": "message_text",
+      "answer_index": null,
+      "url": "https://t.me/relay/2",
+      "quote": "Station 7 update",
+      "language": null,
+      "translation": null
+    },
+    "E14": {
+      "channel_id": 11,
+      "kind": "topic",
+      "post_id": 1,
+      "message_id": 1,
+      "field": "message_text",
+      "answer_index": null,
+      "url": "https://t.me/relay/1",
+      "quote": "Station 7 news",
+      "language": null,
+      "translation": null
+    },
+    "E15": {
+      "channel_id": 22,
+      "kind": "topic",
+      "post_id": 2,
+      "message_id": 2,
+      "field": "message_text",
+      "answer_index": null,
+      "url": "https://t.me/northgate/2",
+      "quote": "Station 7 is closed",
+      "language": null,
+      "translation": null
+    },
+    "E16": {
+      "channel_id": 22,
+      "kind": "topic",
+      "post_id": 1,
+      "message_id": 1,
+      "field": "message_text",
+      "answer_index": null,
+      "url": "https://t.me/northgate/1",
+      "quote": "Station 7 closed before noon",
+      "language": null,
+      "translation": null
     }
   },
   "issues": [],

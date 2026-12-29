@@ -67,7 +67,7 @@ def test_forwarding_summary_distinguishes_matching_text_from_the_source() -> Non
 def test_relationship_examples_use_distinct_posts_and_preserve_counts() -> None:
     data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     evidence = data["evidence"]
-    for key, post_id in (("E13", 2), ("E14", 2), ("E15", 1), ("E16", 3)):
+    for key, post_id in (("E903", 2), ("E904", 2), ("E905", 1), ("E906", 3)):
         evidence[key] = dict(
             evidence["E5"], kind="link", post_id=post_id, message_id=post_id
         )
@@ -78,13 +78,13 @@ def test_relationship_examples_use_distinct_posts_and_preserve_counts() -> None:
             "target_channel_id": 22,
             "kind": "link",
             "verified": False,
-            "evidence_ids": ["E13", "E14", "E15", "E16"],
+            "evidence_ids": ["E903", "E904", "E905", "E906"],
         }
     )
 
     text = render_markdown(data, {})
-    assert "Link × 3 · Unverified handle [E13](#e13) [E15](#e15)" in text
-    assert "E14" not in text and "E16" not in text
+    assert "Link × 3 · Unverified handle [E903](#e903) [E905](#e905)" in text
+    assert "E904" not in text and "E906" not in text
 
 
 def test_review_includes_both_sides_of_conflicts_without_fabricating_findings() -> None:
@@ -112,18 +112,18 @@ def test_review_includes_both_sides_of_conflicts_without_fabricating_findings() 
 
 def test_long_forwarding_observations_keep_two_distinct_citations() -> None:
     data = json.loads(SNAPSHOT.read_text())
-    data["evidence"]["E13"] = data["evidence"]["E5"].copy()
-    data["evidence"]["E14"] = dict(data["evidence"]["E5"], post_id=3)
+    data["evidence"]["E903"] = data["evidence"]["E5"].copy()
+    data["evidence"]["E904"] = dict(data["evidence"]["E5"], post_id=3)
     data["observations"] = [
         {
             "kind": "repeated_forwarding",
-            "evidence_ids": ["E5", "E13", "E6", "E14"],
+            "evidence_ids": ["E5", "E903", "E6", "E904"],
             "interpretation": "Several updates were forwarded.",
         }
     ]
     text = render_markdown(data, {})
     assert "Several updates were forwarded. [E5](#e5) [E6](#e6)" in text
-    assert "[E13]" not in text and "[E14]" not in text
+    assert "[E903]" not in text and "[E904]" not in text
     assert len(data["observations"][0]["evidence_ids"]) == 4
 
 
@@ -151,10 +151,10 @@ def test_single_channel_summary_uses_the_profile_and_its_citations() -> None:
     text = render_markdown(data, {})
     summary, network = text.split("## Channel Network")
     assert "1 channel · 2/3 posts analyzed" in summary
-    assert "Two posts discuss a closure." in summary
+    assert "The forwards provide updates on Station 7." in summary
     assert "[E1](#e1) [E2](#e2)" in summary
     assert "Only one channel was collected" in network
-    assert text.count("Both mention the same station.") == 1
+    assert text.count("The text does not establish support for early closure.") == 1
 
     channel["profile"] = None
     summary = render_markdown(data, {}).split("## Channel Network")[0]

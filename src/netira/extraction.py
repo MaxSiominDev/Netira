@@ -13,14 +13,24 @@ _URL_OR_MENTION = (
 _PUBLIC_PATH = r"(?:https?://)?t\.me/(?:s/)?([a-z0-9_]+)(?:/[0-9]+){0,2}/?"
 _PUBLIC_LINK = re.compile(_PUBLIC_PATH + r"(?:[?#].*)?", re.IGNORECASE | re.ASCII)
 
-# Only a complete Telegram path can end early at a list separator. Consume
-# external URLs and query strings whole, even if they contain nested links.
-_TOKEN = re.compile(
-    _BOUNDARY + rf"(?:{_PUBLIC_PATH}(?=[,;،؛，、。！？…])|{_URL_OR_MENTION})",
-    re.IGNORECASE,
-)
+
+def _token_pattern(separators: str) -> re.Pattern[str]:
+    # Only a complete Telegram path can end early at a list separator. Consume
+    # external URLs and query strings whole, even if they contain nested links.
+    return re.compile(
+        _BOUNDARY + rf"(?:{_PUBLIC_PATH}(?=[{separators}])|{_URL_OR_MENTION})",
+        re.IGNORECASE,
+    )
+
+
+_SEPARATORS = ",;،؛，、。！？…"
+_QUOTES = "“”‘’"
+_SYMBOLS = r"\u2600-\u27bf\U0001f300-\U0001faff"
+_TOKEN = _token_pattern(_SEPARATORS + "|" + _QUOTES + _SYMBOLS)
+_V6_TOKEN = _token_pattern(_SEPARATORS)
 _LEGACY_TOKEN = re.compile(_BOUNDARY + _URL_OR_MENTION, re.IGNORECASE)
 _TRAILING = ".,!?:;)]}"
+_V6_TRAILING = _TRAILING + "،؛，、。！？…؟：）】」"
 _SERVICE_ROUTES = {
     "addemoji",
     "addlist",
@@ -78,10 +88,14 @@ def entity_spans(
 
 
 def _tokens(
-    text: str, entities: tuple[MessageEntity, ...], *, legacy_links: bool
+    text: str, entities: tuple[MessageEntity, ...], *, rules_version: int
 ) -> Iterator[tuple[int, int, str]]:
-    pattern = _LEGACY_TOKEN if legacy_links else _TOKEN
-    trailing = _TRAILING if legacy_links else _TRAILING + "،؛，、。！？…؟：）】」"
+    if rules_version < 6:
+        pattern, trailing = _LEGACY_TOKEN, _TRAILING
+    elif rules_version == 6:
+        pattern, trailing = _V6_TOKEN, _V6_TRAILING
+    else:
+        pattern, trailing = _TOKEN, _V6_TRAILING + _QUOTES
 
     def plain(left: int, right: int) -> Iterator[tuple[int, int, str]]:
         for match in pattern.finditer(text, left, right):
@@ -104,12 +118,12 @@ def _text_references(
     text: str,
     entities: tuple[MessageEntity, ...] = (),
     *,
-    legacy_links: bool,
+    rules_version: int,
     message: MessageSnapshot | None = None,
     post_id: int | None = None,
     answer_index: int | None = None,
 ) -> Iterator[tuple[str, Reference]]:
-    for start, end, value in _tokens(text, entities, legacy_links=legacy_links):
+    for start, end, value in _tokens(text, entities, rules_version=rules_version):
         if value.startswith("@"):
             handle = value[1:]
         else:
@@ -136,9 +150,9 @@ def _text_references(
 
 
 def _references(
-    snapshot: ChannelSnapshot, *, legacy_links: bool
+    snapshot: ChannelSnapshot, *, rules_version: int
 ) -> Iterator[tuple[str, Reference]]:
-    text_references = partial(_text_references, snapshot, legacy_links=legacy_links)
+    text_references = partial(_text_references, snapshot, rules_version=rules_version)
     for post in snapshot.posts:
         post_id = post.first_message_id
         for message in post.messages:
@@ -189,12 +203,12 @@ def _references(
 
 
 def extract_candidates(
-    snapshot: ChannelSnapshot, *, legacy_links: bool = False
+    snapshot: ChannelSnapshot, *, rules_version: int = 7
 ) -> tuple[Candidate, ...]:
     own_id = f"id:{snapshot.channel_id}"
     own_handle = (snapshot.username or "").removeprefix("@").casefold()
     grouped: dict[str, list[Reference]] = defaultdict(list)
-    for target, reference in _references(snapshot, legacy_links=legacy_links):
+    for target, reference in _references(snapshot, rules_version=rules_version):
         if target != own_id and target != own_handle:
             grouped[target].append(reference)
     return tuple(Candidate(target, tuple(refs)) for target, refs in grouped.items())

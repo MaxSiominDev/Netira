@@ -13,6 +13,10 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
     [
         "Dr. Jones reported a 2.5% increase.",
         "The U.S. team won.",
+        "The U.S. Supreme Court heard the case.",
+        "The U.S. Congress is in recess.",
+        "The U.S. Marines have withdrawn.",
+        "U.S. Marines are deployed overseas.",
         "Sgt. J. Smith commented on the news.",
         'The headline read "A new season."',
         'The term "news" appears in the poll.',
@@ -29,6 +33,8 @@ def test_complete_sentence(text: str) -> None:
         "One. Two.",
         "First? Second!",
         "First.\nNext.",
+        "The channel covers the U.S. Sports are also mentioned.",
+        "Reports focus on the U.K. Elections were held last week.",
         'They said "Stop." Another claim.',
         "Incomplete",
         "...",
@@ -73,6 +79,13 @@ def test_abbreviations_can_end_sentences() -> None:
         ("The story in posts 17, 22, and 999 is unclear.", False),
         ("Posts 17 and 23 mention a march.", False),
         ("Post 22 cites post 17.", True),
+        ("This channel posts 4 times per day.", True),
+        ("They post 1 time a week.", True),
+        ("Post 22 says the channel posts 2.5 times a day.", True),
+        ("The channel posts 4 times daily according to post 999.", False),
+        ("Post #999 times the race.", False),
+        ("Post 999 times the race.", False),
+        ("The channel posts 4 times daily.", True),
     ],
 )
 def test_explicit_references_must_be_supported(text: str, valid: bool) -> None:

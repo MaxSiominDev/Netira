@@ -176,13 +176,26 @@ def test_description_only_and_public_previews() -> None:
     assert all(item.distinct_post_count == 0 for item in candidates)
 
 
-@pytest.mark.parametrize("separator", [",", ";", "،", "؛", "，", "、", "。", "…"])
+@pytest.mark.parametrize(
+    "separator", [",", ";", "،", "؛", "，", "、", "。", "…", "|", "✅", "📢"]
+)
 def test_adjacent_links_in_descriptions(separator: str) -> None:
     links = ["t.me/alpha", "HTTPS://T.ME/s/Bravo/123", "t.me/Charlie/4/5"]
     text = separator.join(links) + separator
     candidates = extract_candidates(channel(description=text))
     assert [c.target for c in candidates] == ["alpha", "bravo", "charlie"]
     assert [c.references[0].value for c in candidates] == links
+    assert all(c.references[0].excerpt == text for c in candidates)
+
+
+def test_quoted_and_decorated_public_links_keep_verbatim_evidence() -> None:
+    text = "“https://t.me/alpha” ‘t.me/bravo/12?single’ https://t.me/news✅"
+    candidates = extract_candidates(channel(description=text))
+    assert [c.references[0].value for c in candidates] == [
+        "https://t.me/alpha",
+        "t.me/bravo/12?single",
+        "https://t.me/news",
+    ]
     assert all(c.references[0].excerpt == text for c in candidates)
 
 
@@ -204,6 +217,9 @@ def test_punctuation_and_adjacent_mentions_around_entities() -> None:
         "tg://resolve?domain=hidden,t.me/hidden",
         "t.me/share/url?url=t.me/nested，@hidden",
         "t.me/c/123/456?url=t.me/nested,t.me/hidden",
+        "https://example.org/t.me/nested|t.me/hidden",
+        "t.me/c/123/456?url=t.me/nested✅t.me/hidden",
+        "t.me/+invite✅ t.me/c/123/456” t.me/bad-name✅",
     ],
 )
 def test_nested_links_stay_inside_their_url(text: str) -> None:
@@ -211,20 +227,30 @@ def test_nested_links_stay_inside_their_url(text: str) -> None:
 
 
 def test_query_and_fragment_do_not_introduce_a_second_candidate() -> None:
-    text = "t.me/real?url=t.me/nested,t.me/other t.me/real#x،@hidden"
+    text = "t.me/real?url=t.me/nested,t.me/other t.me/real#x،@hidden t.me/real#x|t.me/other"
     (candidate,) = extract_candidates(channel(description=text))
     assert candidate.target == "real"
     assert [r.value for r in candidate.references] == text.split()
 
 
 def test_legacy_replay_preserves_candidate_numbering() -> None:
-    seed = channel(description="t.me/alpha,t.me/bravo t.me/news。 @listed")
-    (old,) = extract_candidates(seed, legacy_links=True)
+    seed = channel(
+        description="t.me/alpha,t.me/bravo t.me/news。 t.me/read|t.me/more @listed"
+    )
+    (old,) = extract_candidates(seed, rules_version=5)
     assert old.target == "listed"
+    assert [c.target for c in extract_candidates(seed, rules_version=6)] == [
+        "alpha",
+        "bravo",
+        "news",
+        "listed",
+    ]
     assert [c.target for c in extract_candidates(seed)] == [
         "alpha",
         "bravo",
         "news",
+        "read",
+        "more",
         "listed",
     ]
 

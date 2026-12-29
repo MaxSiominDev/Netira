@@ -242,7 +242,7 @@ def _network(
     discovery = []
     edges = []
     for snapshot in snapshots:
-        candidates = extract_candidates(snapshot, legacy_links=rules_version < 6)
+        candidates = extract_candidates(snapshot, rules_version=rules_version)
         for i, candidate in enumerate(candidates, 1):
             target = candidate.target
             key = f"c{i}"
@@ -385,14 +385,24 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
     # Append topic excerpts last to keep existing evidence IDs stable in saved demos.
     for channel, snapshot in zip(channels, snapshots, strict=True):
         profile_data = channel["profile"]
-        if not profile_data or not profile_data["supporting_post_ids"]:
-            continue
-        if any(post["findings"] for post in channel["posts"]):
+        if config.rules_version < 7:
+            if not profile_data:
+                continue
+            # The saved synthesis hash includes the original profile and evidence
+            profile_data.pop("topic_post_ids")
+            if any(post["findings"] for post in channel["posts"]):
+                continue
+            topic_ids = profile_data["supporting_post_ids"]
+            citations = channel["supporting_evidence_ids"]
+        else:
+            topic_ids = profile_data["topic_post_ids"] if profile_data else []
+            citations = channel["topic_evidence_ids"] = []
+        if not topic_ids:
             continue
         passages = topic_excerpts(snapshot.posts)
-        for pid in profile_data["supporting_post_ids"]:
+        for pid in topic_ids:
             excerpt = passages[pid]
-            channel["supporting_evidence_ids"].append(
+            citations.append(
                 evidence.cite(
                     snapshot, "topic", pid, excerpt.source_id, quote=excerpt.text
                 )

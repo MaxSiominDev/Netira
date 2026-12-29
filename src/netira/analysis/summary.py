@@ -22,6 +22,7 @@ _INITIALS = re.compile(r"\b(?:[A-Z]|(?:[A-Za-z]\.)+[A-Za-z])$")
 _SENTENCE_START = re.compile(
     r"(?:A|An|Another|The|It|They|This|That|These|Those|He|She|We|No|Both|One|However)\b"
 )
+_PLURAL_CLAUSE = re.compile(r"[A-Z]\w+\s+(?:are|were|have)\b")
 
 
 def single_sentence(text: str) -> bool:
@@ -35,9 +36,14 @@ def single_sentence(text: str) -> bool:
                 continue
             if text[: match.start()].endswith("No") and following[0].isdigit():
                 continue
-            if _INITIALS.search(text, 0, match.start()) and not _SENTENCE_START.match(
-                following
-            ):
+            if initials := _INITIALS.search(text, 0, match.start()):
+                prefix = text[: initials.start()].strip()
+                if _SENTENCE_START.match(following):
+                    return False
+                if prefix not in {"", "The", "A", "An"} and _PLURAL_CLAUSE.match(
+                    following
+                ):
+                    return False
                 continue
         if match.group()[-1] in '"”’' and following[0].islower():
             continue
@@ -46,7 +52,8 @@ def single_sentence(text: str) -> bool:
 
 
 _POST_REFERENCES = re.compile(
-    r"\bposts?\s+#?\d+\b(?:\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)#?\d+\b)*",
+    r"\bposts?\s+(?!\d+(?:\.\d+)?\s+times?\b(?:[.,!?]|\s+(?:per|a|an|daily|weekly|monthly|hourly)\b))"
+    r"#?\d+\b(?:\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)#?\d+\b)*",
     re.IGNORECASE,
 )
 
@@ -58,7 +65,7 @@ def summary_error(sentences: tuple[str, ...], supporting_ids: set[int]) -> str |
             return "Write exactly one complete sentence in each summary field. End each with a period."
         for reference in _POST_REFERENCES.finditer(sentence):
             if not cited.issuperset(re.findall(r"\d+", reference.group())):
-                return "Only mention post numbers included in supporting_post_ids."
+                return "Only mention post numbers cited for this sentence."
     return None
 
 

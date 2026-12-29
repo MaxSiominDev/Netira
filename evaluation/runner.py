@@ -56,7 +56,7 @@ class Run(BaseModel, extra="forbid"):
     @model_validator(mode="after")
     def check_inputs(self) -> "Run":
         self.dataset.validate_taxonomy(
-            self.config.taxonomy, legacy_fallback=self.config.rules_version < 5
+            self.config.taxonomy, rules_version=self.config.rules_version
         )
         ids = {c.id: i for i, c in enumerate(self.dataset.cases, 1)}
         if any(ids.get(key) != row.post_id for key, row in self.posts.items()):
@@ -76,9 +76,12 @@ class Run(BaseModel, extra="forbid"):
             group = groups.get(key)
             if group is None or set(group.posts) - self.posts.keys():
                 raise ValueError("Unknown or incomplete profile inputs")
-            if profile_result.posts_analyzed != len(group.posts) or not set(
-                profile_result.supporting_post_ids
-            ) <= {ids[k] for k in group.posts}:
+            cited = {
+                *profile_result.topic_post_ids,
+                *profile_result.supporting_post_ids,
+            }
+            inputs = {ids[k] for k in group.posts}
+            if profile_result.posts_analyzed != len(inputs) or not cited <= inputs:
                 raise ValueError("Profile does not match its input posts")
             if profile_result.classification_status == "classified" and (
                 profile_result.primary_category not in categories
