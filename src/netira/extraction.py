@@ -26,11 +26,22 @@ def _token_pattern(separators: str) -> re.Pattern[str]:
 _SEPARATORS = ",;،؛，、。！？…"
 _QUOTES = "“”‘’"
 _SYMBOLS = r"\u2600-\u27bf\U0001f300-\U0001faff"
-_TOKEN = _token_pattern(_SEPARATORS + "|" + _QUOTES + _SYMBOLS)
+_V7_SEPARATORS = _SEPARATORS + "|" + _QUOTES + _SYMBOLS
+_CLOSING_BRACKETS = ")]}）】」"
+_REGIONAL_INDICATORS = r"\U0001f1e6-\U0001f1ff"
+_DIRECTION_MARKS = "\u200e\u200f\u061c"
+_TOKEN = _token_pattern(
+    _V7_SEPARATORS
+    + re.escape(_CLOSING_BRACKETS)
+    + _REGIONAL_INDICATORS
+    + _DIRECTION_MARKS
+)
+_V7_TOKEN = _token_pattern(_V7_SEPARATORS)
 _V6_TOKEN = _token_pattern(_SEPARATORS)
 _LEGACY_TOKEN = re.compile(_BOUNDARY + _URL_OR_MENTION, re.IGNORECASE)
 _TRAILING = ".,!?:;)]}"
 _V6_TRAILING = _TRAILING + "،؛，、。！？…؟：）】」"
+_V7_TRAILING = _V6_TRAILING + _QUOTES
 _SERVICE_ROUTES = {
     "addemoji",
     "addlist",
@@ -94,8 +105,10 @@ def _tokens(
         pattern, trailing = _LEGACY_TOKEN, _TRAILING
     elif rules_version == 6:
         pattern, trailing = _V6_TOKEN, _V6_TRAILING
+    elif rules_version == 7:
+        pattern, trailing = _V7_TOKEN, _V7_TRAILING
     else:
-        pattern, trailing = _TOKEN, _V6_TRAILING + _QUOTES
+        pattern, trailing = _TOKEN, _V7_TRAILING + _DIRECTION_MARKS
 
     def plain(left: int, right: int) -> Iterator[tuple[int, int, str]]:
         for match in pattern.finditer(text, left, right):
@@ -203,7 +216,7 @@ def _references(
 
 
 def extract_candidates(
-    snapshot: ChannelSnapshot, *, rules_version: int = 7
+    snapshot: ChannelSnapshot, *, rules_version: int = 8
 ) -> tuple[Candidate, ...]:
     own_id = f"id:{snapshot.channel_id}"
     own_handle = (snapshot.username or "").removeprefix("@").casefold()

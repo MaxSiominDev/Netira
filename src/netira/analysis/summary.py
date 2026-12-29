@@ -18,11 +18,14 @@ EXCERPT_LENGTH = 200
 # English summaries are validated before translation
 _END = re.compile(r"""[.!?。！？]+["'”’)}\]]*(?=\s|$)""")
 _TITLE = re.compile(r"\b(?:Mr|Mrs|Ms|Dr|Prof|St|Sgt|Gov|Gen|Sen|Rep|vs)$")
+_NUMBER_ABBR = re.compile(r"\bNos?$", re.IGNORECASE)
 _INITIALS = re.compile(r"\b(?:[A-Z]|(?:[A-Za-z]\.)+[A-Za-z])$")
 _SENTENCE_START = re.compile(
     r"(?:A|An|Another|The|It|They|This|That|These|Those|He|She|We|No|Both|One|However)\b"
 )
-_PLURAL_CLAUSE = re.compile(r"[A-Z]\w+\s+(?:are|were|have)\b")
+_PLURAL_CLAUSE = re.compile(
+    r"[A-Z]\w+\s+(?:are|were|have|receive|feature|appear|include|discuss)\b"
+)
 
 
 def single_sentence(text: str) -> bool:
@@ -34,14 +37,18 @@ def single_sentence(text: str) -> bool:
         if match.group() == ".":
             if _TITLE.search(text, 0, match.start()):
                 continue
-            if text[: match.start()].endswith("No") and following[0].isdigit():
+            if _NUMBER_ABBR.search(text, 0, match.start()) and re.match(
+                r"#?\s*\d", following
+            ):
                 continue
             if initials := _INITIALS.search(text, 0, match.start()):
                 prefix = text[: initials.start()].strip()
                 if _SENTENCE_START.match(following):
                     return False
-                if prefix not in {"", "The", "A", "An"} and _PLURAL_CLAUSE.match(
-                    following
+                if (
+                    prefix not in {"", "The", "A", "An"}
+                    and not prefix.endswith((" that", " whether"))
+                    and _PLURAL_CLAUSE.match(following)
                 ):
                     return False
                 continue
@@ -51,9 +58,11 @@ def single_sentence(text: str) -> bool:
     return False
 
 
+_POST_NUMBER = r"(?:(?:ids?|nos?|numbers?)\b[.:]?\s*)?(?:#\s*)?\d+\b"
 _POST_REFERENCES = re.compile(
-    r"\bposts?\s+(?!\d+(?:\.\d+)?\s+times?\b(?:[.,!?]|\s+(?:per|a|an|daily|weekly|monthly|hourly)\b))"
-    r"#?\d+\b(?:\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)#?\d+\b)*",
+    r"\bposts?\b\s*(?::\s*)?"
+    r"(?!\d+(?:\.\d+)?\s+times?\b(?:[.,!?]|\s+(?:per|a|an|daily|weekly|monthly|hourly)\b))"
+    rf"{_POST_NUMBER}(?:\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or)\s+|&\s*){_POST_NUMBER})*",
     re.IGNORECASE,
 )
 

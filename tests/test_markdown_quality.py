@@ -187,6 +187,46 @@ def test_assessment_depends_on_qualifying_posts_not_citation_count() -> None:
     assert "two-post minimum" not in text
 
 
+def test_neutral_assessment_links_the_sample_and_keeps_finding_citations() -> None:
+    data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    channel = data["channels"][0]
+    profile = channel["profile"]
+    profile.update(classification_status="unrelated", primary_category=None)
+    text = render_markdown(data, {})
+    assert "**Elections · Unrelated** [E1](#e1) [E2](#e2)" in text
+    assert "Endorsing posts · 0/2 · [dataset.json · 11](dataset.json)" in text
+    assert "[E13](#e13) [E14](#e14)" in text
+
+
+def test_neutral_sample_without_findings_uses_no_invented_citations() -> None:
+    data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    data["taxonomy"]["analysis_mode"] = "topic"
+    channel = data["channels"][0]
+    channel["profile"].update(
+        classification_status="unrelated", primary_category=None, narratives={}
+    )
+    channel["supporting_evidence_ids"] = []
+    for post in channel["posts"]:
+        post["findings"] = []
+    data.update(
+        channels=[channel],
+        forwarding=[],
+        relationships=[],
+        observations=[],
+        discovery=[],
+    )
+    summary = render_markdown(data, {}).split("## Channel Network")[0]
+    assert "Matching posts · 0/2 · [dataset.json · 11](dataset.json)" in summary
+    assert "[E1]" not in summary and "[E2]" not in summary
+    assert "[E13](#e13) [E14](#e14)" in summary
+
+    channel["profile"].update(
+        classification_status="insufficient_evidence", posts_analyzed=0
+    )
+    text = render_markdown(data, {})
+    assert "Matching posts" not in text and "0/0" not in text
+
+
 def test_publication_dates_exclude_idle_days_and_empty_channels() -> None:
     data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     first, second = data["channels"]

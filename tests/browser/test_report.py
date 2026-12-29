@@ -597,10 +597,12 @@ def test_empty_sample_shows_no_ratios(
     expect(dialog).not_to_contain_text("0/0")
 
 
+@pytest.mark.parametrize("legacy", [False, True])
 def test_neutral_topic_citation_opens_the_post(
-    page: Page, tmp_path: Path, dataset: dict[str, Any]
+    page: Page, tmp_path: Path, dataset: dict[str, Any], legacy: bool
 ) -> None:
     channel = dataset["channels"][0]
+    dataset["taxonomy"]["analysis_mode"] = "topic"
     dataset.update(
         channels=[channel],
         discovery=[],
@@ -614,21 +616,58 @@ def test_neutral_topic_citation_opens_the_post(
     channel["profile"].update(
         classification_status="unrelated",
         primary_category=None,
+        narratives={},
         summary={
             "first": "The posts describe Station 7.",
             "second": "No narratives were identified.",
         },
     )
-    channel.pop("topic_evidence_ids")
-    channel["supporting_evidence_ids"] = ["E1"]
+    if legacy:
+        channel.pop("topic_evidence_ids")
+        channel["supporting_evidence_ids"] = ["E1"]
+    else:
+        channel["topic_evidence_ids"] = ["E1"]
+        channel["supporting_evidence_ids"] = []
     dataset["evidence"] = {"E1": dict(dataset["evidence"]["E1"], kind="topic")}
     open_report(page, tmp_path, dataset)
     lead = page.locator(".lead")
     expect(lead).to_contain_text(
         "The posts describe Station 7. E1 No narratives were identified."
     )
+    expect(lead).to_contain_text("Matching posts · 0/2")
+    lead.get_by_role("button", name="Analyzed posts").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.locator(".snippet")).to_have_count(2)
+    dialog.locator(".snippet").last.click()
+    expect(dialog).to_contain_text("Station 7 news")
+    page.keyboard.press("Escape")
     lead.get_by_role("button", name="E1", exact=True).click()
     expect(page.locator("mark")).to_have_text("Station 7")
+
+
+def test_neutral_rebuttals_keep_both_citations_and_sample_access(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    channel = dataset["channels"][0]
+    profile = channel["profile"]
+    profile.update(classification_status="unrelated", primary_category=None)
+    profile["narratives"]["polls"]["stance_counts"] = {"rejection": 2}
+    for post in channel["posts"]:
+        for finding in post["findings"]:
+            finding["stance"] = "rejection"
+            for key in finding["evidence_ids"]:
+                dataset["evidence"][key]["stance"] = "rejection"
+    open_report(page, tmp_path, dataset)
+    row = page.locator(".strip tbody tr").first
+    expect(row).to_contain_text("Endorsing posts · 0/2")
+    row.get_by_role("button", name="View profile").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("Endorsing posts · 0/2")
+    expect(dialog.get_by_role("button", name="E1", exact=True)).to_be_visible()
+    expect(dialog.get_by_role("button", name="E13", exact=True)).to_be_visible()
+    dialog.get_by_role("button", name="Analyzed posts").click()
+    expect(dialog.locator(".snippet")).to_have_count(2)
+    expect(dialog).not_to_contain_text("North Gate")
 
 
 def test_masked_link_keeps_visible_label_and_normalized_target(

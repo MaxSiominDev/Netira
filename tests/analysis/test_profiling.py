@@ -1003,10 +1003,18 @@ def test_summary_gets_one_correction_for_an_extra_sentence(
         )
 
 
-def test_summary_cannot_name_an_uncited_post(agent: Agent) -> None:
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Post 999 reports a flood.",
+        "Post No. 999 covers buses.",
+        "Post IDs 1 and 999 cover buses.",
+    ],
+)
+def test_summary_cannot_name_an_uncited_post(agent: Agent, sentence: str) -> None:
     result = BatchResult.model_validate_json(batch((1, [])))
     client = Script(
-        assessment(summary={"first": "Post 999 reports a flood.", "second": "Review."}),
+        assessment(summary={"first": sentence, "second": "Review."}),
         assessment(summary={"first": "Post 1 reports a flood.", "second": "Review."}),
     )
     saved = asyncio.run(

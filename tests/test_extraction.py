@@ -177,7 +177,7 @@ def test_description_only_and_public_previews() -> None:
 
 
 @pytest.mark.parametrize(
-    "separator", [",", ";", "،", "؛", "，", "、", "。", "…", "|", "✅", "📢"]
+    "separator", [",", ";", "،", "؛", "，", "、", "。", "…", "|", "✅", "📢", "🇺🇸"]
 )
 def test_adjacent_links_in_descriptions(separator: str) -> None:
     links = ["t.me/alpha", "HTTPS://T.ME/s/Bravo/123", "t.me/Charlie/4/5"]
@@ -197,6 +197,38 @@ def test_quoted_and_decorated_public_links_keep_verbatim_evidence() -> None:
         "https://t.me/news",
     ]
     assert all(c.references[0].excerpt == text for c in candidates)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "(https://t.me/alpha),@bravo",
+        "(https://t.me/alpha\u200f),@bravo",
+        "https://t.me/alpha\u200f🇺🇸@bravo",
+        "[https://t.me/alpha]،@bravo",
+        "https://t.me/alpha🇺🇸@bravo",
+    ],
+)
+def test_plain_link_boundaries_preserve_the_adjacent_mention(text: str) -> None:
+    snapshot = channel(description=text)
+    link, mention = extract_candidates(snapshot)
+    assert link.references[0].value == "https://t.me/alpha"
+    assert mention.references[0].value == "@bravo"
+    assert link.references[0].excerpt == mention.references[0].excerpt == text
+    assert not extract_candidates(snapshot, rules_version=7)
+
+
+@pytest.mark.parametrize("mark", ["\u200e", "\u200f", "\u061c"])
+def test_direction_marks_after_links(mark: str) -> None:
+    text = f"https://t.me/alpha{mark} t.me/bravo/123?single{mark}"
+    snapshot = channel(description=text)
+    links = extract_candidates(snapshot)
+    assert [c.references[0].value for c in links] == [
+        "https://t.me/alpha",
+        "t.me/bravo/123?single",
+    ]
+    (old,) = extract_candidates(snapshot, rules_version=7)
+    assert old.references[0].value == f"t.me/bravo/123?single{mark}"
 
 
 def test_punctuation_and_adjacent_mentions_around_entities() -> None:
@@ -220,6 +252,9 @@ def test_punctuation_and_adjacent_mentions_around_entities() -> None:
         "https://example.org/t.me/nested|t.me/hidden",
         "t.me/c/123/456?url=t.me/nested✅t.me/hidden",
         "t.me/+invite✅ t.me/c/123/456” t.me/bad-name✅",
+        "https://example.org/?url=(https://t.me/nested),@hidden",
+        "t.me/share/url?url=t.me/nested🇺🇸t.me/hidden",
+        "t.me/+invite🇺🇸 t.me/c/123/456\u200f t.me/bad-name🇺🇸",
     ],
 )
 def test_nested_links_stay_inside_their_url(text: str) -> None:

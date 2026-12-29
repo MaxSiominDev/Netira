@@ -329,20 +329,34 @@ class _Report:
             profile["primary_category"],
             self.t(profile["classification_status"].replace("_", " ").capitalize()),
         )
-        if profile["classification_status"] == "unrelated":
+        status = profile["classification_status"]
+        if status == "unrelated":
             category = f"{_plain(self.data['taxonomy']['name'])} · {category}"
         ids = ch["supporting_evidence_ids"]
         topics = ch.get("topic_evidence_ids", [])
         if ids and self.data["evidence"][ids[0]]["kind"] == "topic":
             topics, ids = ids, []
         yield f"**{category}** {self.refs(ids)}" if ids else f"**{category}**"
-        if profile["classification_status"] == "classified":
-            stats = profile["narratives"][profile["primary_category"]]
-            total = len(stats["qualifying_post_ids"])
+        if status in ("classified", "unrelated") and profile["posts_analyzed"]:
+            narratives = profile["narratives"]
+            if status == "classified":
+                total = len(
+                    narratives[profile["primary_category"]]["qualifying_post_ids"]
+                )
+            else:
+                total = len(
+                    {
+                        pid
+                        for stats in narratives.values()
+                        for pid in stats["qualifying_post_ids"]
+                    }
+                )
             endorsement = self.data["taxonomy"]["analysis_mode"] == "endorsement"
             label = self.t("Endorsing posts" if endorsement else "Matching posts")
             support = f"{label} · {total}/{profile['posts_analyzed']}"
-            if total == 2:
+            if status == "unrelated":
+                support += f" · [dataset.json · {ch['channel_id']}](dataset.json)"
+            elif total == 2:
                 support += " · " + self.t(TWO_POSTS)
             yield support
         if summary := profile["summary"]:

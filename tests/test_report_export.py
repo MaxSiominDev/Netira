@@ -26,9 +26,10 @@ from netira.domain import (
 )
 from netira.reporting import export
 from netira.reporting.comparison import forwarding_counts
-from netira.reporting.dataset import Record, _Evidence, _network, _terms
+from netira.reporting.dataset import Record, _Evidence, _network, _terms, build_dataset
 from netira.reporting.markdown import LABELS, render_markdown
 from netira.reporting.synthesis import Observation, Summary
+from netira.reporting.translation import translate
 from netira.storage import RunStore, open_store, run_store
 from netira.taxonomy import Category, Taxonomy
 from netira.telegram.collector import TelegramCollector
@@ -758,13 +759,17 @@ def test_summary_includes_the_stance_quote_from_the_same_finding(
         (5, ["listed"]),
         (6, ["alpha", "bravo", "listed"]),
         (7, ["alpha", "bravo", "charlie", "listed"]),
+        (8, ["alpha", "bravo", "charlie", "delta", "listed"]),
     ],
 )
 def test_export_preserves_original_candidate_order(
     version: int, targets: list[str]
 ) -> None:
     seed = ChannelSnapshot(
-        11, NOW, "Relay", description="t.me/alpha,t.me/bravo t.me/charlie✅ @listed"
+        11,
+        NOW,
+        "Relay",
+        description="t.me/alpha,t.me/bravo t.me/charlie✅ t.me/delta🇺🇸 @listed",
     )
     discovery, edges = _network(
         [seed], None, {}, _Evidence(), [], rules_version=version
@@ -787,3 +792,105 @@ def test_markdown_identifies_link_destinations_and_secondary_descriptions() -> N
     assert '"@station" → `t.me/northgate`' in text
     assert "?single" not in text
     assert 'North Gate · Description · "From @relay"' in text
+
+
+def test_matched_forward_uses_the_collected_direction_and_delay() -> None:
+    data = json.loads((SNAPSHOTS / "dataset.json").read_bytes())
+    # The source has a second quotation in the same finding.
+    source = data["channels"][1]["posts"][0]["findings"][0]
+    source["rationale"] = "The notice announces a closure."
+    source["evidence_ids"].append("E30")
+    data["evidence"]["E30"] = dict(data["evidence"]["E3"], quote="closed")
+    data["redistributions"] = [
+        {
+            "channel_id": 11,
+            "post_id": 2,
+            "target_channel_id": 22,
+            "target_post_id": 2,
+            "delay_seconds": 43,
+            "shared_categories": ["polls"],
+            "evidence_ids": ["E5", "E1", "E3", "E30"],
+        }
+    ]
+    invented = "North Gate forwarded the message from Relay 900 seconds later."
+    summary = Summary(
+        status="completed",
+        observations=(
+            Observation(
+                kind="shared_topic", evidence_ids=("E3", "E1"), interpretation=invented
+            ),
+            Observation(
+                kind="shared_topic",
+                evidence_ids=("E1", "E4"),
+                interpretation="A separate report.",
+            ),
+        ),
+    )
+    mixed = Observation(
+        kind="shared_topic",
+        evidence_ids=("E1", "E3", "E4"),
+        interpretation="The same text appeared much later.",
+    )
+    mixed_summary = Summary(status="completed", observations=(mixed,))
+    (fallback,) = export._observations(data, mixed_summary)
+    assert "much later" not in fallback["interpretation"]
+    assert "43 s" in fallback["interpretation"]
+    assert fallback["evidence_ids"] == ["E5", "E1", "E3", "E30", "E4"]
+    assert (
+        "North Gate #2 · The notice announces a closure." in fallback["interpretation"]
+    )
+    assert "North Gate #1 · " in fallback["interpretation"]
+    pair, other = export._observations(data, summary)
+    assert pair["evidence_ids"] == ["E5", "E3", "E30", "E1"]
+    assert "900" not in pair["interpretation"]
+    assert "Relay #2" in pair["interpretation"]
+    assert "Forwarded from North Gate" in pair["interpretation"]
+    assert "North Gate #2" in pair["interpretation"]
+    assert "43 s" in pair["interpretation"]
+    assert source["rationale"] in pair["interpretation"]
+    assert other["interpretation"] == "A separate report."
+    assert other["evidence_ids"] == ["E1", "E4"]
+    data["observations"] = [pair, other]
+    assert pair["interpretation"] not in list(export._strings(data))
+    assert invented in list(export._strings(data, summary))
+    assert invented not in list(export._strings(data))
+    assert invented not in render_markdown(data, {})
+    assert "[E5](#e5)" in next(
+        line
+        for line in render_markdown(data, {}).splitlines()
+        if "The notice announces" in line
+    )
+
+
+def test_old_translation_batches_still_work_after_removing_an_invented_delay(
+    store: RunStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = Settings(data_dir=tmp_path, llm_model="test")
+    model = Model()
+    run = asyncio.run(_pipeline(store, settings, model).run("@relay"))
+    config = store.analysis.load_config(run.id)
+    assert config
+    old = config.model_copy(update={"rules_version": 7})
+    monkeypatch.setattr(store.analysis, "load_config", lambda run_id: old)
+    claim = "North Gate forwards a message with a delay of 900 seconds."
+    item = Observation(
+        kind="shared_topic", evidence_ids=("E1", "E3", "E4"), interpretation=claim
+    )
+    saved = Summary(status="completed", observations=(item,))
+    monkeypatch.setattr(export, "load_summary", lambda *args: saved)
+
+    # Prime the cache with the exact field order used by the earlier report.
+    data = build_dataset(store, run.id)
+    data["observations"] = [item.model_dump(mode="json")]
+    texts = dict.fromkeys(export._strings(data))
+    fields = {f"f{i}": text for i, text in enumerate(texts, 1)}
+    asyncio.run(translate(store, run.id, settings, model.open, "he", fields))
+    calls = model.calls
+    result = asyncio.run(
+        export.export_run(store, run.id, settings, "he", client_factory=model.open)
+    )
+    assert not result.errors
+    assert model.calls == calls
+    assert len(result.files) == 5
+    for path in result.files:
+        assert claim not in path.read_text(encoding="utf-8")

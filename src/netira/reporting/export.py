@@ -15,7 +15,7 @@ from netira.storage import BudgetExhaustedError, RunStore
 
 from . import html, markdown
 from .dataset import Record, build_dataset, report_issue
-from .synthesis import Summary, load_summary
+from .synthesis import Summary, has_forwarding_claim, load_summary
 from .translation import translate
 
 
@@ -67,38 +67,103 @@ def _forwarding_text(
     return text
 
 
-def _observations(data: Record, summary: Summary) -> list[Record]:
-    # The allegation and the author's response can be separate quotes in one finding.
-    groups = {
-        key: finding["evidence_ids"]
+def _redistribution_text(
+    names: dict[int, str], match: Record, translations: dict[str, str] | None
+) -> str:
+    relay = names[match["channel_id"]]
+    source = names[match["target_channel_id"]]
+
+    def label(text: str) -> str:
+        return translations[text] if translations else text
+
+    return (
+        f"{relay} #{match['post_id']} · {label('Forwarded from')} {source} · "
+        f"{label('Matched text in')} {source} #{match['target_post_id']} · "
+        f"{label('Time between posts')} {match['delay_seconds']} s."
+    )
+
+
+def _observations(
+    data: Record, summary: Summary, translations: dict[str, str] | None = None
+) -> list[Record]:
+    findings = {
+        key: finding
         for channel in data["channels"]
         for post in channel["posts"]
         for finding in post["findings"]
         for key in finding["evidence_ids"]
     }
+    evidence = data["evidence"]
+    names = {c["channel_id"]: c["title"] for c in data["channels"]}
     records = []
     for item in summary.observations:
         ids: dict[str, None] = {}
         for key in item.evidence_ids:
-            if key not in ids:
-                ids.update(dict.fromkeys(groups.get(key, [key])))
+            # The allegation and the author's response can be separate quotes.
+            if key in findings:
+                ids.update(dict.fromkeys(findings[key]["evidence_ids"]))
+            else:
+                ids[key] = None
         record = item.model_dump(mode="json")
         record["evidence_ids"] = list(ids)
         if item.kind == "repeated_forwarding":
-            record["interpretation"] = _forwarding_text(data, item.evidence_ids[0])
+            record["interpretation"] = _forwarding_text(
+                data, item.evidence_ids[0], translations
+            )
+        elif item.kind != "shared_expression":
+            # A comparison may cite other posts alongside a matched pair.
+            facts = []
+            forwards = []
+            reasons = dict.fromkeys(ids)
+            for pair in data.get("redistributions", []):
+                cited = ids.keys() & set(pair["evidence_ids"])
+                if len({evidence[k]["channel_id"] for k in cited}) != 2:
+                    continue
+                forward = next(
+                    k for k in pair["evidence_ids"] if evidence[k]["kind"] == "forward"
+                )
+                forwards.append(forward)
+                facts.append(_redistribution_text(names, pair, translations))
+                if item.kind == "shared_topic":
+                    # Explain the same text once, using the source finding.
+                    for k in cited:
+                        if evidence[k]["channel_id"] == pair["channel_id"]:
+                            reasons.pop(k, None)
+            if facts or has_forwarding_claim(item.interpretation):
+                rationales = dict.fromkeys(
+                    (
+                        evidence[k]["channel_id"],
+                        evidence[k]["post_id"],
+                        findings[k]["rationale"],
+                    )
+                    for k in reasons
+                )
+                for channel, post, rationale in rationales:
+                    text = translations[rationale] if translations else rationale
+                    if len(rationales) > 1:
+                        text = f"{names[channel]} #{post} · {text}"
+                    facts.append(text)
+                record["evidence_ids"] = [*forwards, *ids]
+                record["interpretation"] = " ".join(facts)
         records.append(record)
     return records
 
 
-def _strings(data: Record) -> Iterator[str]:
+def _strings(data: Record, legacy_summary: Summary | None = None) -> Iterator[str]:
     yield from html.LABELS
     yield from markdown.LABELS
     yield from data["run"].get("demo", {}).values()
     for category in data["taxonomy"]["categories"]:
         yield category["name"]
-    for item in data["observations"]:
-        if item["kind"] != "repeated_forwarding":
-            yield item["interpretation"]
+    if legacy_summary:
+        # Cached translation batches depend on the exact field order before rendering.
+        for observation in legacy_summary.observations:
+            if observation.kind != "repeated_forwarding":
+                yield observation.interpretation
+    else:
+        for item in data["observations"]:
+            if data["evidence"][item["evidence_ids"][0]]["kind"] != "forward":
+                yield item["interpretation"]
     for candidate in data["discovery"]:
         if candidate["rationale"]:
             yield candidate["rationale"]
@@ -254,7 +319,10 @@ async def export_run(
         else:
             translated = {text: saved[text] for text in texts}
     elif language != "en":
-        fields = {f"f{i}": v for i, v in enumerate(dict.fromkeys(_strings(data)), 1)}
+        config = store.analysis.load_config(run_id)
+        legacy = summary if config and config.rules_version < 8 else None
+        texts = dict.fromkeys(_strings(data, legacy))
+        fields = {f"f{i}": text for i, text in enumerate(texts, 1)}
         try:
             values = await translate(
                 store,
@@ -273,16 +341,18 @@ async def export_run(
         except ModelError as exc:
             errors.append(f"Translation unavailable for {language} ({exc.code})")
         else:
-            translated = {text: values[key] for key, text in fields.items()}
+            visible = set(_strings(data))
+            translated = {
+                text: values[key] for key, text in fields.items() if text in visible
+            }
         run = store.get_run(run_id)
         data["run"]["llm_requests_used"] = run.llm_requests_used
 
-    if translated:
-        for item in data["observations"]:
-            if item["kind"] == "repeated_forwarding":
-                translated[item["interpretation"]] = _forwarding_text(
-                    data, item["evidence_ids"][0], translated
-                )
+    if translated and summary:
+        localized = _observations(data, summary, translated)
+        for item, rendered in zip(data["observations"], localized, strict=True):
+            if item["interpretation"] != rendered["interpretation"]:
+                translated[item["interpretation"]] = rendered["interpretation"]
 
     if run.llm_requests_used >= run.llm_request_limit:
         model_issues = [

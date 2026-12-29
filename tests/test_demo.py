@@ -173,6 +173,30 @@ def test_bundled_demo_runs_in_an_empty_directory(
         (directory / name).read_text(encoding="utf-8")
         for name in ("report.md", "report.he.md")
     ]
+    comparisons = [o for o in data["observations"] if o["kind"] == "shared_topic"]
+    assert len(comparisons) == 2
+    for comparison, seconds in zip(comparisons, (43, 17), strict=True):
+        forward, *quotes = comparison["evidence_ids"]
+        ref = data["evidence"][forward]
+        assert ref["kind"] == "forward"
+        pair = next(m for m in data["redistributions"] if forward in m["evidence_ids"])
+        assert pair["delay_seconds"] == seconds
+        assert {
+            (data["evidence"][k]["channel_id"], data["evidence"][k]["post_id"])
+            for k in quotes
+        } == {
+            (ref["channel_id"], ref["post_id"]),
+            (ref["target_channel_id"], pair["target_post_id"]),
+        }
+        for text in reports:
+            line = next(
+                line
+                for line in text.splitlines()
+                if line.startswith("- **") and f"{seconds} s." in line
+            )
+            assert all(
+                f"[{key}](#{key.lower()})" in line for key in comparison["evidence_ids"]
+            )
     for channel in data["channels"]:
         profile = channel["profile"]
         for kind, ids, posts in (

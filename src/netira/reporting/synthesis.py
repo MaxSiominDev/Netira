@@ -1,4 +1,5 @@
 import json
+import re
 from collections import defaultdict
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, Literal
@@ -122,6 +123,20 @@ def _eligible(data: dict[str, Any]) -> Evidence:
     return eligible
 
 
+_FORWARDING_CLAIM = re.compile(
+    r"\b(?:(?:forward|repost|relay)(?:s|ed|ing)|reshar(?:es?|ed|ing))\b"
+    r"|\b(?:delay|lag|interval|gap)\s+(?:of\s+)?\d+"
+    r"|\b(?:after|within|before)\s+\d+\s*(?:seconds?|minutes?|hours?|s|min|hrs?)\b"
+    r"|\b\d+[- ](?:second|minute|hour|day)\s+(?:delay|lag|interval|gap)\b"
+    r"|\b\d+\s*(?:seconds?|minutes?|hours?|days?|s|min|hrs?)\s+(?:later|earlier|after|before|apart)\b",
+    re.IGNORECASE,
+)
+
+
+def has_forwarding_claim(text: str) -> bool:
+    return bool(_FORWARDING_CLAIM.search(text))
+
+
 def _evidence_error(item: Observation, supplied: Evidence, mode: str) -> str | None:
     ids = set(item.evidence_ids)
     if len(ids) != len(item.evidence_ids) or not ids or not ids <= supplied.keys():
@@ -142,6 +157,10 @@ def _evidence_error(item: Observation, supplied: Evidence, mode: str) -> str | N
         ):
             return "Use only forward IDs from two distinct posts by one channel to the same target."
         return None
+    if has_forwarding_claim(item.interpretation):
+        return (
+            "Describe only the subject or stance. The report supplies forwarding facts."
+        )
     if len(posts) < 2:
         return "Cite at least two channels."
     if item.kind == "shared_expression":
@@ -207,7 +226,11 @@ def _prompt(data: dict[str, Any], supplied: Evidence) -> str:
                 if pair["posts"] >= 2
             ],
             "redistributions": [
-                {k: v for k, v in match.items() if k != "evidence_ids"}
+                {
+                    k: v
+                    for k, v in match.items()
+                    if k not in ("evidence_ids", "delay_seconds")
+                }
                 for match in data.get("redistributions", [])
                 if any(
                     evidence.get(k, {}).get("kind") == "finding"
