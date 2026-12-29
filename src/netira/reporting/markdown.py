@@ -331,7 +331,9 @@ class _Report:
         )
         if profile["classification_status"] == "unrelated":
             category = f"{_plain(self.data['taxonomy']['name'])} · {category}"
-        yield f"**{category}** {self.refs(ch['supporting_evidence_ids'])}"
+        ids = ch["supporting_evidence_ids"]
+        topic = bool(ids) and self.data["evidence"][ids[0]]["kind"] == "topic"
+        yield f"**{category}**" if topic else f"**{category}** {self.refs(ids)}"
         if profile["classification_status"] == "classified":
             stats = profile["narratives"][profile["primary_category"]]
             total = len(stats["qualifying_post_ids"])
@@ -342,7 +344,10 @@ class _Report:
                 support += " · " + self.t(TWO_POSTS)
             yield support
         if summary := profile["summary"]:
-            yield self.t(summary["first"]) + " " + self.t(summary["second"])
+            first = self.t(summary["first"])
+            if topic:
+                first += " " + self.refs(ids)
+            yield first + " " + self.t(summary["second"])
 
     def profiles(self) -> Iterable[str]:
         yield "## " + self.t(SECTIONS[3])

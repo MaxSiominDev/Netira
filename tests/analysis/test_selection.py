@@ -13,6 +13,7 @@ from netira.ai.executor import LLMRequestExecutor
 from netira.analysis.selection import Selection, resolutions, select
 from netira.domain import (
     ChannelSnapshot,
+    MessageEntity,
     MessageSnapshot,
     PostSnapshot,
     RunStep,
@@ -101,6 +102,7 @@ def test_preview_and_paged_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
     assert press["reference_counts"] == {"mention": 4}
     assert press["distinct_posts"] == 2
     assert forward["preview"] is None
+    assert forward["link_target"] is None
     assert isinstance(first, ToolResult) and isinstance(second, ToolResult)
     page = json.loads(first.output)
     assert page["next_cursor"] == "next"
@@ -108,9 +110,28 @@ def test_preview_and_paged_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [r["evidence_id"] for r in refs] == ["c1:r1", "c1:r3", "c1:r4"]
     assert refs[-1]["origin"] == "description"
     assert page["references"]["c2"][0]["kind"] == "forward"
+    assert "34567" not in first.output
     last = json.loads(second.output)
     assert last["next_cursor"] is None
     assert last["references"]["c1"][0]["evidence_id"] == "c1:r2"
+
+
+def test_masked_link_shows_destination_alongside_label_without_hidden_query() -> None:
+    url = "https://t.me/Actual/12?start=private-value"
+    message = MessageSnapshot(
+        1, NOW, "@wrong", entities=(MessageEntity("text_url", 0, 6, url),)
+    )
+    seed = ChannelSnapshot(1, NOW, "Seed", posts=(PostSnapshot((message,)),))
+    script = Script(lookup("c1"), answer("c1:r1"))
+    selection = script.run(seed)
+    prompt, result = [r.input for r in script.requests]
+    assert isinstance(prompt, str) and isinstance(result, ToolResult)
+    assert "private-value" not in prompt + result.output
+    (preview,) = json.loads(prompt)["candidates"]
+    (reference,) = json.loads(result.output)["references"]["c1"]
+    assert preview["preview"] == reference["excerpt"] == "@wrong"
+    assert preview["link_target"] == reference["link_target"] == "actual"
+    assert selection.choices[0].target == "actual"
 
 
 @pytest.mark.parametrize(

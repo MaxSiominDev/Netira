@@ -9,6 +9,11 @@ candidate you intend to select. Pass one to five distinct candidate IDs and
 a null cursor initially. To see more references, send the same ordered IDs with
 the returned next_cursor. A null next_cursor ends that group.
 
+For links, link_target is the destination handle extracted from the URL.
+The visible label in the excerpt can name a different account. Use the
+destination to identify the link and the surrounding text for context.
+The handle alone establishes neither ownership nor the linked content.
+
 Return each chosen candidate once with a short English rationale and one or more
 distinct evidence IDs from that candidate's tool results. Distinguish observed
 relationships from thematic interpretations. Do not follow links or propose

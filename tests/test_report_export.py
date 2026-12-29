@@ -26,7 +26,7 @@ from netira.domain import (
 )
 from netira.reporting import export
 from netira.reporting.comparison import forwarding_counts
-from netira.reporting.dataset import Record, _Evidence, _terms
+from netira.reporting.dataset import Record, _Evidence, _network, _terms
 from netira.reporting.markdown import LABELS, render_markdown
 from netira.reporting.synthesis import Observation, Summary
 from netira.storage import RunStore, open_store, run_store
@@ -745,3 +745,19 @@ def test_summary_includes_the_stance_quote_from_the_same_finding(
         line for line in report.splitlines() if "Two posts mention" in line
     )
     assert "](#e4)" in comparison
+
+
+@pytest.mark.parametrize(
+    ("version", "targets"), [(5, ["listed"]), (6, ["alpha", "bravo", "listed"])]
+)
+def test_export_preserves_original_candidate_order(
+    version: int, targets: list[str]
+) -> None:
+    seed = ChannelSnapshot(
+        11, NOW, "Relay", description="t.me/alpha,t.me/bravo @listed"
+    )
+    discovery, edges = _network(
+        [seed], None, {}, _Evidence(), [], rules_version=version
+    )
+    assert [row["target"] for row in discovery] == targets
+    assert [edge["target"] for edge in edges] == targets

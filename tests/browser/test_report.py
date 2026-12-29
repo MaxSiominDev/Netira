@@ -591,3 +591,36 @@ def test_empty_sample_shows_no_ratios(
     expect(dialog).to_contain_text("Views available · Unknown")
     expect(dialog).to_contain_text("Forwarded posts · Unknown")
     expect(dialog).not_to_contain_text("0/0")
+
+
+def test_neutral_topic_citation_opens_the_post(
+    page: Page, tmp_path: Path, dataset: dict[str, Any]
+) -> None:
+    channel = dataset["channels"][0]
+    dataset.update(
+        channels=[channel],
+        discovery=[],
+        relationships=[],
+        forwarding=[],
+        observations=[],
+        synthesis_status="skipped",
+    )
+    for post in channel["posts"]:
+        post["findings"] = []
+    channel["profile"].update(
+        classification_status="unrelated",
+        primary_category=None,
+        summary={
+            "first": "The posts describe Station 7.",
+            "second": "No narratives were identified.",
+        },
+    )
+    channel["supporting_evidence_ids"] = ["E1"]
+    dataset["evidence"] = {"E1": dict(dataset["evidence"]["E1"], kind="topic")}
+    open_report(page, tmp_path, dataset)
+    lead = page.locator(".lead")
+    expect(lead).to_contain_text(
+        "The posts describe Station 7. E1 No narratives were identified."
+    )
+    lead.get_by_role("button", name="E1").click()
+    expect(page.locator("mark")).to_have_text("Station 7")

@@ -194,7 +194,7 @@ NEUTRAL = json.dumps(
     {
         "classification_status": "unrelated",
         "primary_category": None,
-        "supporting_post_ids": [],
+        "supporting_post_ids": [1],
         "summary": {
             "first": "These posts report local news.",
             "second": "The sample has no clear connection to the topic.",
@@ -205,6 +205,9 @@ NEUTRAL = json.dumps(
 )
 
 
+NO_TOPIC = json.dumps({**json.loads(NEUTRAL), "supporting_post_ids": []})
+
+
 def neutral_batch(*ids: int) -> str:
     return json.dumps({"posts": [{"post_id": i, "findings": []} for i in ids]})
 
@@ -212,7 +215,7 @@ def neutral_batch(*ids: int) -> str:
 def test_selection_failure_and_empty_selection_are_distinct(store: RunStore) -> None:
     reader = Reader(store, "@alias")
     script = Script(
-        "invalid", "invalid", GET_POSTS, neutral_batch(1), NEUTRAL, '{"choices":[]}'
+        "invalid", "invalid", GET_POSTS, neutral_batch(1), NO_TOPIC, '{"choices":[]}'
     )
     pipeline = script.pipeline(reader)
     run = asyncio.run(pipeline.run("@seed", post_limit=1))
@@ -335,7 +338,8 @@ def test_partial_batch_reports_and_retries_only_the_unresolved_post(
     assert store.analysis.load_profile(run.id, 1) is None
     assert store.analysis.load_batches(run.id, 1)[0].pending_ids == (19,)
 
-    final = Script(GET_POSTS, neutral_batch(19), NEUTRAL)
+    reported = json.dumps({**json.loads(NEUTRAL), "supporting_post_ids": [27]})
+    final = Script(GET_POSTS, neutral_batch(19), reported)
     completed = asyncio.run(final.pipeline(reader).resume(run.id))
     assert completed.status == RunStatus.COMPLETED
     assert completed.telegram_requests_used == run.telegram_requests_used
@@ -381,7 +385,7 @@ def test_budget_shortage_on_selected_channel_keeps_seed_profile(
         '{"choices":[{"candidate_id":"c1","rationale":"A direct link.","evidence_ids":["c1:r1"]}]}',
         GET_POSTS,
         neutral_batch(1),
-        NEUTRAL,
+        NO_TOPIC,
     )
     reader = Reader(store, "@alias")
     run = asyncio.run(
@@ -541,7 +545,7 @@ def test_context_overflow_is_terminal_for_that_input(
     reader = Reader(store, "@alias" if task == "selection" else "News")
     turns: list[Turn] = [GET_POSTS, neutral_batch(1)]
     if task == "selection":
-        turns = [error, *turns, NEUTRAL]
+        turns = [error, *turns, NO_TOPIC]
     elif task == "classification":
         turns = [error]
     else:
