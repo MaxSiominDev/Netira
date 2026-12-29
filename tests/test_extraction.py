@@ -296,3 +296,69 @@ def test_bare_handle_validation() -> None:
     assert not any(
         is_handle(name) for name in ("", "@news", "id:1", "3rd", "a" * 33, "héllo")
     )
+
+
+def test_forward_references_prefer_the_album_caption_without_moving_links() -> None:
+    photo = MessageSnapshot(15, PUBLISHED, is_forwarded=True, forward_channel_id=456)
+    caption = MessageSnapshot(
+        14,
+        PUBLISHED,
+        "Weekly bulletin from @station",
+        is_forwarded=True,
+        forward_channel_id=456,
+        forward_published_at=PUBLISHED,
+    )
+    older = MessageSnapshot(
+        13,
+        PUBLISHED,
+        "Earlier bulletin",
+        is_forwarded=True,
+        forward_channel_id=456,
+        forward_message_id=8,
+    )
+    snapshot = channel(
+        PostSnapshot((photo, caption), grouped_id=7), PostSnapshot((older,))
+    )
+    forwarded, mention = extract_candidates(snapshot)
+    assert [r.message_id for r in forwarded.references] == [14, 15, 13]
+    assert forwarded.references[0].excerpt == caption.text
+    assert mention.references[0].message_id == 14
+    legacy, _ = extract_candidates(snapshot, rules_version=8)
+    assert [r.message_id for r in legacy.references] == [15, 14, 13]
+
+
+def test_forward_priority_is_local_to_each_source_and_preserves_mentions() -> None:
+    def member(mid: int, source: int, original: int | None = None) -> MessageSnapshot:
+        return MessageSnapshot(
+            mid,
+            PUBLISHED,
+            f"Part {mid} from @station",
+            is_forwarded=True,
+            forward_channel_id=source,
+            forward_message_id=original,
+            forward_published_at=PUBLISHED,
+        )
+
+    post = PostSnapshot(
+        (member(4, 456), member(3, 789), member(2, 456, 8), member(1, 789)),
+        grouped_id=7,
+    )
+    candidates = extract_candidates(channel(post))
+    assert [(c.target, [r.message_id for r in c.references]) for c in candidates] == [
+        ("id:456", [2, 4]),
+        ("station", [4, 3, 2, 1]),
+        ("id:789", [3, 1]),
+    ]
+
+
+def test_multilingual_punctuation_keeps_the_older_candidate_order_on_replay() -> None:
+    seed = channel(
+        description="https://t.me/agenda：最新消息 t.me/read؟أخبار عاجلة t.me/extra；重要 @listed"
+    )
+    assert [c.target for c in extract_candidates(seed, rules_version=8)] == ["listed"]
+    assert [c.target for c in extract_candidates(seed)] == [
+        "agenda",
+        "read",
+        "extra",
+        "listed",
+    ]

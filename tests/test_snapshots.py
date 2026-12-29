@@ -26,10 +26,20 @@ def test_album_round_trip(tmp_path: Path) -> None:
         forwards=5,
         is_forwarded=True,
         forward_channel_id=13,
+        forward_message_id=7,
+        forward_published_at=OBSERVED - timedelta(minutes=15),
         forward_name="Sources",
         entities=(MessageEntity("text_url", 5, 4, "https://t.me/example"),),
     )
-    photo = MessageSnapshot(23, OBSERVED, media_type="photo")
+    photo = MessageSnapshot(
+        23,
+        OBSERVED,
+        media_type="photo",
+        is_forwarded=True,
+        forward_channel_id=13,
+        forward_message_id=8,
+        forward_published_at=OBSERVED - timedelta(minutes=14),
+    )
     album = PostSnapshot((photo, caption), grouped_id=1002)
     unknown_source = MessageSnapshot(19, OBSERVED, is_forwarded=True)
     snapshot = ChannelSnapshot(
@@ -54,6 +64,9 @@ def test_album_round_trip(tmp_path: Path) -> None:
     first, second = result.posts
     assert first.first_message_id == 22
     assert first.messages[0].published_at.tzinfo == UTC
+    assert first.messages[0].forward_published_at is not None
+    assert first.messages[0].forward_published_at.tzinfo == UTC
+    assert [m.forward_message_id for m in first.messages] == [8, 7]
     assert first.messages[0].views is None
     assert second.messages[0].is_forwarded
 
@@ -164,6 +177,29 @@ def test_inconsistent_forward_metadata() -> None:
         MessageSnapshot(1, OBSERVED, forwards=-1)
     with pytest.raises(ValueError):
         MessageSnapshot(1, OBSERVED, is_forwarded=False, forward_channel_id=13)
+    with pytest.raises(ValueError):
+        MessageSnapshot(1, OBSERVED, forward_published_at=OBSERVED)
+    with pytest.raises(ValueError):
+        MessageSnapshot(1, OBSERVED, is_forwarded=True, forward_message_id=7)
+    with pytest.raises(ValueError):
+        MessageSnapshot(
+            1,
+            OBSERVED,
+            is_forwarded=True,
+            forward_published_at=OBSERVED.replace(tzinfo=None),
+        )
+
+
+@pytest.mark.parametrize("message_id", [0, -1, True])
+def test_invalid_forward_message_id(message_id: int) -> None:
+    with pytest.raises(ValueError):
+        MessageSnapshot(
+            1,
+            OBSERVED,
+            is_forwarded=True,
+            forward_channel_id=13,
+            forward_message_id=message_id,
+        )
 
 
 def test_observation_time_requires_timezone() -> None:

@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 
 from netira import cli
 from netira.ai.client import ModelRequest, ModelResponse, ToolCall
+from netira.ai.errors import ModelError
 from netira.config import Settings
 from netira.domain import Attempt, ChannelSnapshot, MessageSnapshot
 from netira.storage import open_store
@@ -476,3 +477,97 @@ def test_partial_analysis_can_resume_in_english_when_translation_cannot_fit(
     assert "BUDGET_EXHAUSTED" in result.stderr
     assert f"netira --resume {folder.name} --language en" in result.stderr
     assert "--language pt-br" not in result.stderr
+
+
+@pytest.mark.parametrize("code", ["MODEL_CONTEXT_EXCEEDED", "CHANNEL_ID_CHANGED"])
+def test_terminal_failure_does_not_suggest_an_ineffective_resume(
+    offline: Reader, monkeypatch: pytest.MonkeyPatch, code: str
+) -> None:
+    if code == "CHANNEL_ID_CHANGED":
+        offline.text = "Follow @other"
+        offline.failures["other"] = CollectionError(code)
+    else:
+
+        async def overflow(self: Model, request: ModelRequest) -> ModelResponse:
+            raise ModelError(code)
+
+        monkeypatch.setattr(Model, "generate", overflow)
+    result = runner.invoke(cli.app, ["--seed", "@seed", "--quiet"])
+    assert result.exit_code == 3, result.output
+    assert "--resume" not in result.stderr
+    assert code in result.stderr
+    assert "new investigation" in result.stderr
+
+
+@pytest.mark.parametrize("limit", [1, 2, 3])
+def test_context_overflow_allows_retrying_collection_only_with_budget(
+    offline: Reader, monkeypatch: pytest.MonkeyPatch, limit: int
+) -> None:
+    offline.text = "Follow @other"
+    offline.failures["other"] = CollectionError("CHANNEL_NOT_FOUND")
+    generate = Model.generate
+
+    async def overflow(self: Model, request: ModelRequest) -> ModelResponse:
+        if any(tool.name == "get_candidate_evidence" for tool in request.tools):
+            return await generate(self, request)
+        raise ModelError("MODEL_CONTEXT_EXCEEDED")
+
+    monkeypatch.setattr(Model, "generate", overflow)
+    result = runner.invoke(
+        cli.app,
+        ["--seed", "@seed", "--quiet"],
+        env={"NETIRA_TELEGRAM_REQUEST_LIMIT": str(limit)},
+    )
+    assert result.exit_code == 3, result.output
+    assert ("--resume" in result.stderr) == (limit == 3)
+
+
+@pytest.mark.parametrize("language", ["en", "pt-br"])
+def test_retrying_an_alias_can_complete_collection_without_model_budget(
+    offline: Reader, language: str
+) -> None:
+    offline.text = "Follow @other"
+    offline.failures["other"] = CollectionError("CHANNEL_NOT_FOUND")
+    result = runner.invoke(
+        cli.app,
+        ["--seed", "@seed", "--quiet", "--language", language],
+        env={"NETIRA_TELEGRAM_REQUEST_LIMIT": "3", "NETIRA_LLM_REQUEST_LIMIT": "5"},
+    )
+    assert result.exit_code == 3, result.output
+    folder = Path(result.stdout.strip())
+    assert "model request limit is exhausted" in result.stderr
+    assert f"netira --resume {folder.name} --language en" in result.stderr
+
+    offline.failures.clear()
+    retry = runner.invoke(
+        cli.app, ["--resume", folder.name, "--language", "en", "--quiet"]
+    )
+    assert retry.exit_code == 0, retry.output
+    data = json.loads((folder / "dataset.json").read_bytes())
+    assert data["issues"] == []
+    assert data["run"]["llm_requests_used"] == 5
+    assert data["run"]["telegram_requests_used"] == 3
+
+
+@pytest.mark.parametrize("seed_failed", [True, False])
+def test_exhausted_telegram_budget_does_not_suggest_impossible_resume(
+    offline: Reader, seed_failed: bool
+) -> None:
+    offline.text = "Follow @other"
+    if seed_failed:
+        offline.failures["seed"] = CollectionError("CHANNEL_NOT_FOUND")
+    result = runner.invoke(
+        cli.app,
+        ["--seed", "@seed", "--quiet"],
+        env={"NETIRA_TELEGRAM_REQUEST_LIMIT": "1"},
+    )
+    assert result.exit_code == (1 if seed_failed else 3), result.output
+    assert "--resume" not in result.stderr
+    if seed_failed:
+        assert "CHANNEL_NOT_FOUND" in result.stderr
+        assert "NETIRA_TELEGRAM_REQUEST_LIMIT" not in result.stderr
+    else:
+        assert "NETIRA_TELEGRAM_REQUEST_LIMIT" in result.stderr
+        data = json.loads((Path(result.stdout.strip()) / "dataset.json").read_bytes())
+        assert data["channels"][0]["profile"]
+        assert data["discovery"][0]["error_code"] == "BUDGET_EXHAUSTED"

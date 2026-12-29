@@ -144,7 +144,9 @@
               "forward_name": null,
               "entities": [],
               "poll": null,
-              "media_type": null
+              "media_type": null,
+              "forward_message_id": 7,
+              "forward_published_at": "2025-12-31T23:45:00Z"
             }
           ],
           "grouped_id": null,

@@ -29,8 +29,30 @@ def report_issue(
 
 
 class _Evidence:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        snapshots: list[ChannelSnapshot],
+        resolved: dict[str, Resolution],
+        *,
+        rules_version: int,
+    ) -> None:
         self.items: dict[str, Record] = {}
+        self.handles: dict[str, int | None] = {}
+        for channel in snapshots:
+            if channel.username:
+                handle = channel.username.removeprefix("@").lower()
+                # A handle can change hands between snapshots. Neither channel
+                # has a reliable public message URL in that case
+                link = resolved.get(handle)
+                changed = (
+                    link is not None
+                    and link.step.resolved_channel_id is not None
+                    and link.step.resolved_channel_id != channel.channel_id
+                )
+                if rules_version >= 9 and (handle in self.handles or changed):
+                    self.handles[handle] = None
+                else:
+                    self.handles[handle] = channel.channel_id
 
     def add(
         self,
@@ -50,7 +72,9 @@ class _Evidence:
         handle = (channel.username or "").removeprefix("@")
         url = (
             f"https://t.me/{handle}/{message_id}"
-            if message_id and is_handle(handle)
+            if message_id
+            and is_handle(handle)
+            and self.handles.get(handle.lower()) is not None
             else None
         )
         self.items[key] = dict(
@@ -126,7 +150,7 @@ def _terms(
     if not posts or not terms:
         return {}
     # Rebuild citations with the rules used to compute the saved term counts.
-    index = TermIndex(tuple(posts.values()), include_identifiers=rules_version < 3)
+    index = TermIndex(tuple(posts.values()), rules_version=rules_version)
     result = {}
     for key, term in terms.items():
         matches = index.matching_sources(term.term)
@@ -200,9 +224,15 @@ def _channel(
                     "classification", failed.get(pid, "BATCH_PENDING"), cid, pid
                 )
             )
+        raw = asdict(post)
+        # Keep older exports stable when the forward header was never collected
+        for message in raw["messages"]:
+            for key in ("forward_message_id", "forward_published_at"):
+                if message[key] is None:
+                    del message[key]
         posts.append(
             dict(
-                **asdict(post),
+                **raw,
                 post_id=pid,
                 classification_status=status,
                 findings=findings,
@@ -234,11 +264,6 @@ def _network(
     rules_version: int,
 ) -> tuple[list[Record], list[Record]]:
     choices = {c.candidate_id: c for c in selection.choices} if selection else {}
-    names = {
-        s.username.removeprefix("@").lower(): s.channel_id
-        for s in snapshots
-        if s.username
-    }
     discovery = []
     edges = []
     for snapshot in snapshots:
@@ -248,7 +273,7 @@ def _network(
             key = f"c{i}"
             link = resolved.get(target)
             numeric = target.startswith("id:")
-            target_id = int(target[3:]) if numeric else names.get(target)
+            target_id = int(target[3:]) if numeric else evidence.handles.get(target)
             if link and not numeric:
                 target_id = (
                     link.step.resolved_channel_id
@@ -356,14 +381,25 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
             )
         )
     flagged = {cat.id for cat in config.taxonomy.categories if cat.flag_for_review}
-    evidence = _Evidence()
+    evidence = _Evidence(snapshots, resolved, rules_version=config.rules_version)
     channels = []
     terms: dict[str, RecurringTerm] = {}
+    local_terms: dict[int, dict[str, RecurringTerm]] = {}
     for snapshot in snapshots:
         profile = store.analysis.load_profile(run_id, snapshot.channel_id)
         if profile:
-            for term in profile.terms:
-                terms.setdefault(normalized(term.term), term)
+            local = {normalized(term.term): term for term in profile.terms}
+            if config.rules_version >= 9:
+                local_terms[snapshot.channel_id] = local
+            for key, term in local.items():
+                # Matching the same spelling elsewhere does not establish
+                # that channel's language or the meaning of the expression
+                if key not in terms:
+                    terms[key] = (
+                        term.model_copy(update={"language": "und", "translation": None})
+                        if config.rules_version >= 9
+                        else term
+                    )
         channels.append(
             _channel(store, run_id, snapshot, profile, flagged, evidence, issues)
         )
@@ -377,7 +413,10 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
         rules_version=config.rules_version,
     )
     for channel, snapshot in zip(channels, snapshots, strict=True):
-        matches = _terms(snapshot, terms, evidence, rules_version=config.rules_version)
+        vocabulary = terms | local_terms.get(snapshot.channel_id, {})
+        matches = _terms(
+            snapshot, vocabulary, evidence, rules_version=config.rules_version
+        )
         if channel["profile"]:
             for term in channel["profile"]["terms"]:
                 term["evidence_ids"] = matches.get(normalized(term["term"]), [])
@@ -399,7 +438,7 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
             citations = channel["topic_evidence_ids"] = []
         if not topic_ids:
             continue
-        passages = topic_excerpts(snapshot.posts)
+        passages = topic_excerpts(snapshot.posts, rules_version=config.rules_version)
         for pid in topic_ids:
             excerpt = passages[pid]
             citations.append(
@@ -417,7 +456,9 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
             "discovery": discovery,
             "relationships": edges,
             "forwarding": forwarding_counts(channels, evidence.items),
-            "redistributions": compare_posts(snapshots, channels, evidence.items),
+            "redistributions": compare_posts(
+                snapshots, channels, evidence.items, rules_version=config.rules_version
+            ),
             "evidence": evidence.items,
             "issues": issues,
         },

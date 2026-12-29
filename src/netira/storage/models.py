@@ -145,6 +145,8 @@ class MessageRow(Base):
     forwards: Mapped[int | None]
     is_forwarded: Mapped[bool]
     forward_channel_id: Mapped[int | None]
+    forward_message_id: Mapped[int | None]
+    forward_published_at: Mapped[datetime | None]
     forward_name: Mapped[str | None]
     entities: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
     poll: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))

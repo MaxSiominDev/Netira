@@ -96,6 +96,17 @@ def _diagnostics(settings: Settings, verbose: bool, quiet: bool) -> Iterator[Non
         logger.setLevel(level_before)
 
 
+def _telegram_limit_hint(budget_blocked: bool) -> None:
+    message = "The Telegram request limit is exhausted."
+    if budget_blocked:
+        message += (
+            " Start a new investigation with a higher NETIRA_TELEGRAM_REQUEST_LIMIT."
+        )
+    else:
+        message += " Start a new investigation to retry collection."
+    typer.echo(message, err=True)
+
+
 class _Terminal:
     def __init__(self, quiet: bool, language: str, *, demo: bool = False):
         self.quiet = quiet
@@ -150,6 +161,33 @@ class _Terminal:
             if run.llm_requests_used >= run.llm_request_limit:
                 typer.echo("The model turn limit is exhausted.", err=True)
             typer.echo("Each demo starts a new run.", err=True)
+        elif result.terminal_blockers and not result.write_failed:
+            codes = ", ".join(sorted(result.terminal_blockers))
+            typer.echo(f"Cannot retry these steps in this run ({codes}).", err=True)
+            if "MODEL_CONTEXT_EXCEEDED" in result.terminal_blockers:
+                typer.echo(
+                    "Start a new investigation with fewer posts or a larger model context.",
+                    err=True,
+                )
+            if "CHANNEL_ID_CHANGED" in result.terminal_blockers:
+                typer.echo(
+                    "Verify the channel identity before starting a new investigation.",
+                    err=True,
+                )
+            if result.terminal_blockers - {
+                "MODEL_CONTEXT_EXCEEDED",
+                "CHANNEL_ID_CHANGED",
+            }:
+                _telegram_limit_hint("BUDGET_EXHAUSTED" in result.terminal_blockers)
+        elif (
+            result.retryable_collection
+            and run.llm_requests_used >= run.llm_request_limit
+        ):
+            typer.echo(
+                "The model request limit is exhausted. New posts cannot be analyzed. "
+                f"Retry collection with netira --resume {run.id} --language en",
+                err=True,
+            )
         elif result.translation_budget_blocked and not result.write_failed:
             if (
                 run.status != RunStatus.COMPLETED
@@ -260,7 +298,10 @@ async def _investigate(
         typer.echo(
             f"Seed collection failed ({source.error_code or run.status})", err=True
         )
-        terminal.resume_hint()
+        if run.telegram_requests_used >= run.telegram_request_limit:
+            _telegram_limit_hint(source.error_code == "BUDGET_EXHAUSTED")
+        else:
+            terminal.resume_hint()
         return 1
 
     terminal.progress(run, "Preparing reports")

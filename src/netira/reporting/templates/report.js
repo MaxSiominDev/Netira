@@ -23,15 +23,20 @@ const icons={
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const root = document.documentElement;
-const {data, language, translations} = JSON.parse($("#data").textContent);
-const {run, taxonomy, channels, evidence, discovery, relationships, observations} = data;
+const {data, language, translations, channelNames} = JSON.parse($("#data").textContent);
+const {run, taxonomy, evidence, discovery, relationships, observations} = data;
+const channels = data.channels.map(c => ({...c, rawTitle: c.title, title: channelNames[c.channel_id]}));
 const {forwarding = [], redistributions = []} = data;
 root.lang = language;
 root.dir = /^(ar|he|fa|ur)(-|$)/i.test(language) ? "rtl" : "ltr";
 const rtl = root.dir === "rtl";
 const t = text => Object.hasOwn(translations, text) ? translations[text] : text;
 const label = key => t(key[0].toUpperCase() + key.slice(1).replaceAll("_", " "));
-const number = n => n == null ? t("Unknown") : n.toLocaleString("en", {maximumFractionDigits: 2});
+function number(n) {
+    if (n == null) return t("Unknown");
+    if (n > 0 && n < 0.01) return "<0.01";
+    return n.toLocaleString("en", {maximumFractionDigits: 2});
+}
 const byId = new Map(channels.map(c => [c.channel_id, c]));
 const names = new Map(taxonomy.categories.map(c => [c.id, t(c.name)]));
 const categories = taxonomy.categories.filter(c => c.role === "narrative");
@@ -173,12 +178,14 @@ function highlight(body, quote) {
 }
 
 function translation(source) {
+    if (source.language !== "en" && !source.translation) return "";
     const original = source.translation || source.quote || source.term;
     if (!original || (!source.translation && !Object.hasOwn(translations, original))) return "";
     return note(t("Translation"), " · ", t(original));
 }
 
 function destination(source) {
+    if (source?.kind === "mention") return " → @" + source.target;
     return source?.kind === "link" ? " → t.me/" + source.target : "";
 }
 
@@ -193,6 +200,24 @@ function openEvidence(id) {
     }
 }
 
+function timestamp(value) {
+    return new Date(value).toISOString().slice(0, 19).replace("T", " ") + " UTC";
+}
+
+function forwardSource(message) {
+    const source = message.forward_channel_id;
+    const parts = [];
+    if (source != null) {
+        if (byId.has(source)) parts.push(byId.get(source).rawTitle);
+        parts.push("ID " + source);
+    } else {
+        parts.push(message.forward_name || t("Unknown"));
+    }
+    if (message.forward_message_id != null) parts.push(t("Message") + " " + message.forward_message_id);
+    if (message.forward_published_at) parts.push(timestamp(message.forward_published_at));
+    return t("Forwarded from") + " " + parts.join(" · ");
+}
+
 function openPost({c, post, refs}, id) {
     const source = evidence[id];
     const parts = [channelButton(c), note(t("Post"), " #", post.post_id, " · ", label(post.classification_status))];
@@ -205,10 +230,10 @@ function openPost({c, post, refs}, id) {
         }
     }
     for (const m of post.messages) {
-        const info = note("#", m.message_id, " · ", m.published_at.slice(0, 10));
-        if (m.is_forwarded) info.append(" · ", t("Forward"));
+        const info = note("#", m.message_id, " · ", timestamp(m.published_at));
+        if (m.is_forwarded) info.append(" · ", forwardSource(m));
         if (m.media_type) info.append(" · ", m.media_type);
-        if (source?.message_id === m.message_id) {
+        if (source?.message_id === m.message_id && source.kind !== "forward") {
             info.append(" · ", label(source.field), destination(source));
             if (source.answer_index != null) info.append(" [", source.answer_index, "]");
         }
@@ -221,9 +246,13 @@ function openPost({c, post, refs}, id) {
             info.append(" · ", link);
         }
         parts.push(info);
+        // A forward cites the header. Its excerpt comes from the caption or poll question.
+        const excerptField = source?.kind === "forward"
+            ? (m.text?.trim() ? "message_text" : "poll_question")
+            : source?.field;
         for (const {field, value, index} of fields(m)) {
             const selected = source?.message_id === m.message_id &&
-                source.field === field && source.answer_index === (index ?? null);
+                excerptField === field && source.answer_index === (index ?? null);
             parts.push(highlight(value, selected ? source.quote : null));
         }
     }
@@ -502,8 +531,10 @@ function targetName(edge) {
     return byId.get(edge.target_channel_id)?.title || edge.target;
 }
 
-function edgeCount(edge) {
-    return new Set(edge.evidence_ids.map(id => evidence[id].post_id)).size;
+function edgeSources(edge) {
+    const posts = new Set(edge.evidence_ids.map(id => evidence[id].post_id));
+    const description = posts.delete(null);
+    return {count: posts.size, description};
 }
 
 function identity(edge) {
@@ -526,9 +557,8 @@ function openEdge(edge) {
     const lead = discovery.find(d => d.target === edge.target && edge.channel_id === channels[0].channel_id);
     if (lead?.rationale) parts.push(heading("Selection rationale"),
         note(lead.candidate_id, " · ", lead.target), el("p", "", t(lead.rationale)), cites(lead.evidence_ids));
-    if (lead?.outcome) parts.push(note(label(lead.outcome)));
-    const distinctPosts = new Set(edge.evidence_ids.map(id => evidence[id].post_id).filter(id => id != null));
-    parts.push(heading("Supporting evidence"), note(t("Distinct posts"), " · ", distinctPosts.size,
+    if (lead?.outcome) parts.push(note(label(lead.outcome), lead.error_code ? " · " + lead.error_code : ""));
+    parts.push(heading("Supporting evidence"), note(t("Distinct posts"), " · ", edgeSources(edge).count,
         " · ", t("References"), " · ", edge.evidence_ids.length));
     for (const id of edge.evidence_ids) {
         const ref = evidence[id];
@@ -543,9 +573,10 @@ const links = $(".links");
 for (const edge of relationships) {
     const from = byId.get(edge.channel_id);
     const to = byId.get(edge.target_channel_id);
+    const {count, description} = edgeSources(edge);
     links.append(button("linkrow", () => openEdge(edge),
         row(face(from), text(from.title)), el("span", "small",
-            edgeCount(edge), " ", label(edge.kind), rtl ? " ←" : " →"),
+            count ? count + " " : "", label(edge.kind), description ? " · " + t("Description") : "", rtl ? " ←" : " →"),
         el("span", "endpoint", row(to ? face(to) : "", text(targetName(edge))), el("small", "", identity(edge))),
         icon("next")));
 }
@@ -591,16 +622,17 @@ function drawEdge(edge, marker) {
     const [sx,sy] = inset(x,y,radius(from)+7), [tx,ty] = inset(u,v,radius(to)+11);
     const path = `M${sx} ${sy} Q${mx} ${my} ${tx} ${ty}`;
     const lx = (sx + 2*mx + tx)/4, ly = (sy + 2*my + ty)/4;
-    const n = edgeCount(edge);
-    const title = [from.title, label(edge.kind), to.title, identity(edge), n].join(" · ");
-    const group = interactiveGroup("edge", title, () => openEdge(edge));
+    const {count: n, description} = edgeSources(edge);
+    const title = [from.title, label(edge.kind), to.title, identity(edge), t("Distinct posts"), n];
+    if (description) title.push(t("Description"));
+    const group = interactiveGroup("edge", title.join(" · "), () => openEdge(edge));
     group.append(
         svg("path", {d:path, fill:"none", stroke:"transparent", "stroke-width":19}),
         svg("path", {class:"route", d:path, fill:"none", stroke:"var(--edge)", "stroke-linecap":"round",
             "stroke-width":1.5 + Math.min(Math.sqrt(n), 6), "stroke-dasharray":dash[edge.kind],
             "marker-end":`url(#${marker})`}),
         svg("rect", {x:lx-15, y:ly-10, width:30, height:21, rx:7, fill:"var(--surface)", stroke:"var(--line)"}),
-        svg("text", {x:lx, y:ly+5, "text-anchor":"middle"}, String(n) + (edge.verified ? "" : "?"))
+        svg("text", {x:lx, y:ly+5, "text-anchor":"middle"}, n ? String(n) + (edge.verified ? "" : "?") : "ⓘ")
     );
     return group;
 }
@@ -612,7 +644,10 @@ function drawChannel(c, i) {
     group.setAttribute("transform", `translate(${x} ${y})`);
     const color = colors.get(assessment(c));
     const letters = Array.from(c.title);
-    const name = letters.length > 17 ? letters.slice(0, 16).join("") + "…" : c.title;
+    let name = c.title;
+    if (letters.length > 17) {
+        name = c.title === c.rawTitle ? letters.slice(0, 16).join("") + "…" : "ID " + c.channel_id;
+    }
     if (i === 0) group.append(svg("circle", {r:r+10, fill:"none", stroke:color, "stroke-dasharray":"2 4"}));
     group.append(
         svg("circle", {class:"halo", r:r+4, fill:"var(--surface)", stroke:color, "stroke-opacity":.55}),
@@ -655,7 +690,7 @@ if (channels.length === 1) {
     legend.append(el("span", "", t("Only one channel was collected, so no comparison is available.")));
 }
 if (sampled.some(e => !e.verified)) legend.append(el("span", "", "? ", t("Unverified handle")));
-const outside = relationships.length - sampled.length;
+const outside = relationships.filter(e => !byId.has(e.target_channel_id)).length;
 if (outside) legend.append(el("span", "", t("Outside the sample"), " · ", outside, " (", t("Table"), ")"));
 $("#large .legend").replaceChildren(...Array.from(legend.children, item => item.cloneNode(true)));
 $$('[data-open="guide"]').forEach(btn => btn.onclick = () => {
@@ -742,7 +777,7 @@ document.title = seed + " | Netira";
 $("h1").textContent = seed;
 const source = channels[0];
 const handle = source.username && "@" + source.username.replace(/^@/, "");
-$("#source").append(t("Channel") + " · ", el("bdi", "", source.title));
+$("#source").append(t("Channel") + " · ", el("bdi", "", source.rawTitle));
 if (handle && handle.toLowerCase() !== seed.toLowerCase()) {
     $("#source").append(" · ", el("bdi", "", handle));
 }

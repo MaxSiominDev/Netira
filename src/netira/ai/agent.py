@@ -48,7 +48,13 @@ class Agent:
         while True:
             available = tools.specs if len(call_ids) < self._tool_round_limit else ()
             request = ModelRequest(instructions, message, available, output_type)
-            response = await self._executor.execute(tools.run_id, client, request)
+            try:
+                response = await self._executor.execute(tools.run_id, client, request)
+            except ModelError as exc:
+                # A fresh conversation can fit without the rejected answer and feedback
+                if corrected and exc.code == "MODEL_CONTEXT_EXCEEDED":
+                    raise ModelError("CORRECTION_CONTEXT_EXCEEDED") from exc
+                raise
             output = response.output
             if isinstance(output, ToolCall):
                 if not output.call_id.strip() or output.call_id in call_ids:

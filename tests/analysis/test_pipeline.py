@@ -719,6 +719,24 @@ def test_textless_seed_gets_a_profile_even_if_selection_hits_quota(
     assert seed and seed.posts_without_text == 1 and seed.needs_review
 
 
+@pytest.mark.parametrize("invalid", ["{", neutral_batch()])
+def test_overflow_during_repair_can_resume_without_a_checkpoint(
+    store: RunStore, invalid: str
+) -> None:
+    reader = Reader(store, "News")
+    first = Script(GET_POSTS, invalid, ModelError("MODEL_CONTEXT_EXCEEDED"))
+    run = asyncio.run(first.pipeline(reader).run("@seed"))
+    assert run.status == RunStatus.PARTIAL
+    (batch,) = store.analysis.load_batches(run.id, 1)
+    assert batch.error_code == "CORRECTION_CONTEXT_EXCEEDED"
+    assert batch.pending_ids == (1,)
+
+    retry = Script(GET_POSTS, neutral_batch(1), NEUTRAL)
+    resumed = asyncio.run(retry.pipeline(reader).resume(run.id))
+    assert resumed.status == RunStatus.COMPLETED
+    assert resumed.llm_requests_used == 6
+
+
 def test_overflow_after_checkpoint_still_allows_smaller_resume(store: RunStore) -> None:
     reader = Reader(store, "First", "Second")
     overflow = ModelError("MODEL_CONTEXT_EXCEEDED")

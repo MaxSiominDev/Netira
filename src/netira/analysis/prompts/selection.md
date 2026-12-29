@@ -9,7 +9,8 @@ candidate you intend to select. Pass one to five distinct candidate IDs and
 a null cursor initially. To see more references, send the same ordered IDs with
 the returned next_cursor. A null next_cursor ends that group.
 
-For links, link_target is the destination handle extracted from the URL.
+For mentions, link_target identifies the handle for this candidate even when
+the excerpt names several accounts. For links, it is the URL destination handle.
 The visible label in the excerpt can name a different account. Use the
 destination to identify the link and the surrounding text for context.
 The handle alone establishes neither ownership nor the linked content.
