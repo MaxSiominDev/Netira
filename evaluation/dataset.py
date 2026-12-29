@@ -75,7 +75,7 @@ class Dataset(BaseModel, extra="forbid", frozen=True):
                 raise ValueError(f"Missing labeled post in {group.id}")
         return self
 
-    def validate_taxonomy(self, taxonomy: Taxonomy, *, rules_version: int = 7) -> None:
+    def validate_taxonomy(self, taxonomy: Taxonomy, *, rules_version: int = 8) -> None:
         categories = {c.id for c in taxonomy.categories if c.role == "narrative"}
         topic = taxonomy.analysis_mode == "topic"
         for case in self.cases:

@@ -291,11 +291,14 @@ function observation(metrics) {
 const coverage = c => c.posts.length ? analyzed.filter(p => p.c === c).length + "/" + c.posts.length : t("Unknown");
 
 function support(profile, detailed = false) {
-    if (profile?.classification_status !== "classified") return "";
-    const n = profile.narratives[profile.primary_category].qualifying_post_ids.length;
+    if (!profile?.posts_analyzed) return "";
+    const {classification_status: status, narratives, primary_category} = profile;
+    if (status !== "classified" && status !== "unrelated") return "";
+    const n = status === "classified" ? narratives[primary_category].qualifying_post_ids.length :
+        new Set(Object.values(narratives).flatMap(stats => stats.qualifying_post_ids)).size;
     const label = t(endorsement ? "Endorsing posts" : "Matching posts");
     const ratio = label + " · " + n + "/" + profile.posts_analyzed;
-    if (!detailed || n !== 2) return ratio;
+    if (!detailed || status !== "classified" || n !== 2) return ratio;
     return ratio + " · " + t("Check both cited posts. Excluding either would put this category below the two-post minimum.");
 }
 
@@ -308,6 +311,11 @@ function assessmentDetails(c) {
     if (ids.length && !legacyTopic) parts.push(" ", cites(ids));
     const counts = support(profile, true);
     if (counts) parts.push(el("br"), counts);
+    if (counts && profile.classification_status === "unrelated") {
+        const title = t("Analyzed posts");
+        parts.push(" · ", button("textlink", () => show(title, channelButton(c),
+            ...postList(analyzed.filter(p => p.c === c))), title));
+    }
     if (profile?.summary) {
         parts.push(el("br"), t(profile.summary.first));
         if (topics?.length) parts.push(" ", cites(topics));

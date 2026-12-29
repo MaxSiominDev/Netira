@@ -470,7 +470,9 @@ def test_synthesis_separates_overlap_and_identical_text_from_citations(
     assert isinstance(prompt, str)
     payload = json.loads(prompt)
     assert payload["forwarding"] == [pair]
-    assert payload["redistributions"] == [match]
+    assert payload["redistributions"] == [
+        {k: v for k, v in match.items() if k != "delay_seconds"}
+    ]
     assert load_summary(store, run_id, data) == summary
     data["redistributions"][0]["delay_seconds"] += 1
     assert load_summary(store, run_id, data) is None
@@ -577,3 +579,34 @@ def test_long_translation_field_keeps_its_context_and_own_batch(
     payload = script.requests[1].input
     assert isinstance(payload, str)
     assert json.loads(payload)["fields"] == {"quote": fields["quote"]}
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "Channel 2 forwarded the post from Channel 1 after 900 seconds.",
+        "Channel 1 forwards the text from Channel 2.",
+        "Both channels share a claim with a delay of 900 seconds.",
+        "The same post appeared 900 seconds later.",
+        "The same text appeared after 900 seconds.",
+        "The same text appeared with a 900-second delay.",
+    ],
+)
+def test_synthesis_rejects_forwarding_claims_in_thematic_prose(
+    store: RunStore, claim: str
+) -> None:
+    data = dataset(
+        finding(1, "unclear"),
+        finding(2, "endorsement"),
+        dict(finding(1, "endorsement"), post_id=2),
+    )
+    invalid = answer("shared_topic", "E1", "E2", "E3")
+    invalid["observations"][0]["interpretation"] = claim
+    corrected = answer("shared_topic", "E1", "E2")
+    script = Script(invalid, corrected)
+    run_id = collected(store)
+    summary = asyncio.run(synthesize(store, run_id, Settings(), script.open, data))
+    assert summary.status == "completed"
+    assert len(script.requests) == 2
+    assert "forwarding" in str(script.requests[1].input)
+    assert summary.observations[0].interpretation == "Supported interpretation."
