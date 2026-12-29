@@ -193,7 +193,8 @@ class Model:
                     {
                         "classification_status": "unrelated",
                         "primary_category": None,
-                        "supporting_post_ids": [17],
+                        "topic_post_ids": [17],
+                        "supporting_post_ids": [],
                         "summary": {
                             "first": "This post reports local news.",
                             "second": "No connection to the topic is visible.",

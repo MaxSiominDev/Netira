@@ -96,7 +96,8 @@ def assessment(**changes: object) -> str:
         {
             "classification_status": "insufficient_evidence",
             "primary_category": None,
-            "supporting_post_ids": [1],
+            "topic_post_ids": [1],
+            "supporting_post_ids": [],
             "terms": [],
             "shortfall_reason": "No recurring expressions.",
             "summary": {
@@ -653,7 +654,8 @@ def test_recurring_vocabulary_without_narrative_findings(agent: Agent) -> None:
     ]
     assert "Saturday" in data["term_candidates"]
     assert saved.primary_category == "unrelated_neutral"
-    assert saved.supporting_post_ids == (1,)
+    assert saved.topic_post_ids == (1,)
+    assert not saved.supporting_post_ids
     assert [t.term for t in saved.terms] == words
     assert all(t.post_ids == (1, 3) for t in saved.terms)
 
@@ -804,7 +806,7 @@ def test_one_qualifying_post_precludes_neutral_assessment(
         classify(agent, Script(GET, batch((1, [item]))), uuid4(), taxonomy, posts)
     )
     client = Script(
-        assessment(classification_status="unrelated"),
+        assessment(classification_status="unrelated", supporting_post_ids=[1]),
         assessment(supporting_post_ids=[1]),
     )
     saved = asyncio.run(profile(agent, client, uuid4(), taxonomy, posts, (result,)))
@@ -829,7 +831,8 @@ def test_complete_sample_without_findings_is_neutral(
     assert saved.posts_analyzed == 2 and saved.posts_without_text == 1
     assert saved.classification_status == "unrelated"
     assert saved.primary_category == fallback
-    assert not saved.needs_review and saved.supporting_post_ids == (1,)
+    assert not saved.needs_review and saved.topic_post_ids == (1,)
+    assert not saved.supporting_post_ids
     assert saved.summary is not None
     assert saved.summary.first == "The sample mentions the topic."
     assert "no evidence" in saved.summary.second
@@ -935,9 +938,9 @@ def test_neutral_topic_uses_only_visible_excerpts(
     posts = (post(1, "Weather forecast"), post(2, "@forecast"), post(3, "t.me/weather"))
     result = BatchResult.model_validate_json(batch((1, []), (2, []), (3, [])))
     client = Script(
-        assessment(supporting_post_ids=bad_ids),
+        assessment(topic_post_ids=bad_ids),
         assessment(
-            supporting_post_ids=[1],
+            topic_post_ids=[1],
             summary={
                 "first": "One post gives the weather forecast.",
                 "second": "Incorrect verdict.",
@@ -948,19 +951,24 @@ def test_neutral_topic_uses_only_visible_excerpts(
     assert (
         saved.summary and saved.summary.first == "One post gives the weather forecast."
     )
-    assert saved.supporting_post_ids == (1,)
+    assert saved.topic_post_ids == (1,)
+    assert not saved.supporting_post_ids
     assert "no evidence" in saved.summary.second
     assert "topic_excerpts" in str(client.requests[1].input)
 
 
-def test_identifier_only_posts_do_not_establish_a_topic(agent: Agent) -> None:
-    posts = (post(1, "https://t.me/Weather"), post(2, "@Weather"))
-    result = BatchResult.model_validate_json(batch((1, []), (2, [])))
-    client = Script(assessment(supporting_post_ids=[]))
+@pytest.mark.parametrize("text", ["https://t.me/Weather", "@Weather", "💬"])
+def test_missing_topic_cannot_justify_a_neutral_rating(agent: Agent, text: str) -> None:
+    posts = (post(1, text),)
+    result = BatchResult.model_validate_json(batch((1, [])))
+    client = Script(assessment(classification_status="unrelated", topic_post_ids=[]))
     saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
     assert saved.summary and "does not establish a topic" in saved.summary.first
     assert not saved.supporting_post_ids
-    assert saved.classification_status == "unrelated"
+    assert (
+        saved.classification_status == saved.primary_category == "insufficient_evidence"
+    )
+    assert saved.needs_review
 
 
 @pytest.mark.parametrize("field", ["first", "second"])
@@ -975,7 +983,8 @@ def test_summary_gets_one_correction_for_an_extra_sentence(
         "second": "The author takes no position.",
     }
     summary[field] = "One sentence. Another sentence."
-    client = Script(assessment(summary=summary), assessment())
+    bad = assessment(summary=summary, supporting_post_ids=[1])
+    client = Script(bad, assessment(supporting_post_ids=[1]))
     saved = asyncio.run(
         profile(agent, client, uuid4(), FOA, (post(1, "News"),), (result,))
     )
@@ -985,7 +994,7 @@ def test_summary_gets_one_correction_for_an_extra_sentence(
         asyncio.run(
             profile(
                 agent,
-                Script(assessment(summary=summary), assessment(summary=summary)),
+                Script(bad, bad),
                 uuid4(),
                 FOA,
                 (post(1, "News"),),
@@ -1004,4 +1013,63 @@ def test_summary_cannot_name_an_uncited_post(agent: Agent) -> None:
         profile(agent, client, uuid4(), FOA, (post(1, "Flood warning"),), (result,))
     )
     assert saved.summary and saved.summary.first == "Post 1 reports a flood."
-    assert "supporting_post_ids" in str(client.requests[1].input)
+    assert "topic_post_ids" in str(client.requests[1].input)
+
+
+@pytest.mark.parametrize(
+    ("bad", "field"),
+    [
+        ({"topic_post_ids": []}, "topic_excerpts"),
+        ({"topic_post_ids": [99]}, "topic_post_ids"),
+        ({"topic_post_ids": [1, 1]}, "topic_post_ids"),
+        ({"supporting_post_ids": [1]}, "supporting_post_ids"),
+        ({"supporting_post_ids": []}, "Cite the findings"),
+        (
+            {"summary": {"first": "Post 50 covers buses.", "second": "A rebuttal."}},
+            "topic_post_ids",
+        ),
+        (
+            {"summary": {"first": "Bus notices.", "second": "Post 1 rejects it."}},
+            "supporting_post_ids",
+        ),
+    ],
+)
+def test_topic_and_assessment_use_separate_sources(
+    agent: Agent, bad: dict[str, object], field: str
+) -> None:
+    posts = tuple(post(i, f"Bus route {i} is closed.") for i in range(1, 50)) + (
+        post(50, "The mayor refutes a conspiracy theory."),
+    )
+    result = BatchResult.model_validate_json(
+        batch(
+            *((i, []) for i in range(1, 50)),
+            (
+                50,
+                [
+                    finding(
+                        "50:message_text", "refutes a conspiracy theory", "rejection"
+                    )
+                ],
+            ),
+        )
+    )
+    answer = {
+        "classification_status": "unrelated",
+        "topic_post_ids": [1, 2],
+        "supporting_post_ids": [50],
+        "summary": {
+            "first": "Posts 1 and 2 announce bus closures.",
+            "second": "Post 50 reports a rebuttal.",
+        },
+    }
+    client = Script(assessment(**(answer | bad)), assessment(**answer))
+    saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
+    prompt = client.requests[0].input
+    assert isinstance(prompt, str)
+    assert [p["post_id"] for p in json.loads(prompt)["topic_excerpts"]] == list(
+        range(1, 51)
+    )
+    assert field in str(client.requests[1].input)
+    assert saved.topic_post_ids == (1, 2)
+    assert saved.supporting_post_ids == (50,)
+    assert saved.classification_status == "unrelated"

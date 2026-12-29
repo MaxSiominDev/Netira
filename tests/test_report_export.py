@@ -87,10 +87,15 @@ def _profile(endorsement: bool) -> str:
             if endorsement
             else "insufficient_evidence",
             "primary_category": "polls" if endorsement else None,
+            "topic_post_ids": [2, 1],
             "supporting_post_ids": [2, 1],
             "summary": {
-                "first": "Two posts discuss a closure.",
-                "second": "Both mention the same station.",
+                "first": "Two posts discuss a closure."
+                if endorsement
+                else "The forwards provide updates on Station 7.",
+                "second": "Both mention the same station."
+                if endorsement
+                else "The text does not establish support for early closure.",
             },
             "terms": [{"term": "Station 7", "language": "en", "translation": None}],
             "shortfall_reason": "Only one recurring term.",
@@ -748,16 +753,37 @@ def test_summary_includes_the_stance_quote_from_the_same_finding(
 
 
 @pytest.mark.parametrize(
-    ("version", "targets"), [(5, ["listed"]), (6, ["alpha", "bravo", "listed"])]
+    ("version", "targets"),
+    [
+        (5, ["listed"]),
+        (6, ["alpha", "bravo", "listed"]),
+        (7, ["alpha", "bravo", "charlie", "listed"]),
+    ],
 )
 def test_export_preserves_original_candidate_order(
     version: int, targets: list[str]
 ) -> None:
     seed = ChannelSnapshot(
-        11, NOW, "Relay", description="t.me/alpha,t.me/bravo @listed"
+        11, NOW, "Relay", description="t.me/alpha,t.me/bravo t.me/charlie✅ @listed"
     )
     discovery, edges = _network(
         [seed], None, {}, _Evidence(), [], rules_version=version
     )
     assert [row["target"] for row in discovery] == targets
     assert [edge["target"] for edge in edges] == targets
+
+
+def test_markdown_identifies_link_destinations_and_secondary_descriptions() -> None:
+    data = json.loads((SNAPSHOTS / "dataset.json").read_bytes())
+    data["evidence"]["E7"].update(
+        kind="link", target="northgate", value="https://t.me/NorthGate/2?single"
+    )
+    data["relationships"][1].update(
+        kind="link", target="northgate", target_channel_id=22
+    )
+    data["evidence"]["E8"].update(channel_id=22, target="relay", quote="From @relay")
+    data["relationships"][2].update(channel_id=22, target="relay", target_channel_id=11)
+    text = render_markdown(data, {})
+    assert '"@station" → `t.me/northgate`' in text
+    assert "?single" not in text
+    assert 'North Gate · Description · "From @relay"' in text

@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from netira.analysis.profile import Status
+from netira.analysis.summary import topic_excerpts
 from netira.domain import MessageSnapshot, PostSnapshot
 from netira.taxonomy import Taxonomy
 
@@ -74,9 +75,7 @@ class Dataset(BaseModel, extra="forbid", frozen=True):
                 raise ValueError(f"Missing labeled post in {group.id}")
         return self
 
-    def validate_taxonomy(
-        self, taxonomy: Taxonomy, *, legacy_fallback: bool = False
-    ) -> None:
+    def validate_taxonomy(self, taxonomy: Taxonomy, *, rules_version: int = 7) -> None:
         categories = {c.id for c in taxonomy.categories if c.role == "narrative"}
         topic = taxonomy.analysis_mode == "topic"
         for case in self.cases:
@@ -91,14 +90,19 @@ class Dataset(BaseModel, extra="forbid", frozen=True):
                     raise ValueError(f"Insufficient support in {group.id}")
             elif group.primary is not None or (support and group.status == "unrelated"):
                 raise ValueError(f"Invalid fallback in {group.id}")
-            elif (
-                not legacy_fallback
-                and group.status == "insufficient_evidence"
-                and not any(cases[key].expected for key in group.posts)
-            ):
-                raise ValueError(
-                    f"Expected unrelated for a sample without findings in {group.id}"
+            elif rules_version >= 5 and not any(cases[k].expected for k in group.posts):
+                posts = tuple(
+                    cases[key].snapshot(i) for i, key in enumerate(group.posts, 1)
                 )
+                expected = (
+                    "unrelated"
+                    if rules_version < 7 or topic_excerpts(posts)
+                    else "insufficient_evidence"
+                )
+                if group.status != expected:
+                    raise ValueError(
+                        f"Expected {expected} for a sample without findings in {group.id}"
+                    )
 
 
 def qualifying(case: Case) -> set[str]:

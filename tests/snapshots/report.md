@@ -41,7 +41,7 @@ Published · 2026-01-01 UTC · Observation period · 2026-01-01 UTC · Analyzed 
 
 **Insufficient evidence** [E1](#e1) [E2](#e2)
 
-Two posts discuss a closure. Both mention the same station.
+The forwards provide updates on Station 7. [E13](#e13) [E14](#e14) The text does not establish support for early closure.
 
 - Station 7 · 2/2 (Whole term) [E9](#e9) [E10](#e10)
 
@@ -55,7 +55,7 @@ Published · 2026-01-01 UTC · Observation period · 2026-01-01 UTC · Analyzed 
 
 Endorsing posts · 2/2 · Check both cited posts. Excluding either would put this category below the two-post minimum.
 
-Two posts discuss a closure. Both mention the same station.
+Two posts discuss a closure. [E15](#e15) [E16](#e16) Both mention the same station.
 
 - Station 7 · 2/2 (Whole term) [E11](#e11) [E12](#e12)
 
@@ -87,11 +87,19 @@ Only sampled text was analyzed. A forward does not establish endorsement or coor
 
 <a id="e2"></a>**E2** · [Relay · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/relay/1) · "Station 7"
 
+<a id="e13"></a>**E13** · [Relay · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/relay/2) · "Station 7 update"
+
+<a id="e14"></a>**E14** · [Relay · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/relay/1) · "Station 7 news"
+
 <a id="e9"></a>**E9** · [Relay · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/relay/2) · Normalized term · Station 7
 
 <a id="e10"></a>**E10** · [Relay · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/relay/1) · Normalized term · Station 7
 
 <a id="e4"></a>**E4** · [North Gate · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · "Station 7"
+
+<a id="e15"></a>**E15** · [North Gate · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · "Station 7 is closed"
+
+<a id="e16"></a>**E16** · [North Gate · 2026-01-01 · Post 1 · Message 1 · Message text](https://t.me/northgate/1) · "Station 7 closed before noon"
 
 <a id="e11"></a>**E11** · [North Gate · 2026-01-01 · Post 2 · Message 2 · Message text](https://t.me/northgate/2) · Normalized term · Station 7
 

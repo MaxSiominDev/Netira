@@ -194,7 +194,8 @@ NEUTRAL = json.dumps(
     {
         "classification_status": "unrelated",
         "primary_category": None,
-        "supporting_post_ids": [1],
+        "topic_post_ids": [1],
+        "supporting_post_ids": [],
         "summary": {
             "first": "These posts report local news.",
             "second": "The sample has no clear connection to the topic.",
@@ -205,7 +206,7 @@ NEUTRAL = json.dumps(
 )
 
 
-NO_TOPIC = json.dumps({**json.loads(NEUTRAL), "supporting_post_ids": []})
+NO_TOPIC = json.dumps({**json.loads(NEUTRAL), "topic_post_ids": []})
 
 
 def neutral_batch(*ids: int) -> str:
@@ -350,6 +351,8 @@ def test_partial_batch_reports_and_retries_only_the_unresolved_post(
         assert [p["post_id"] for p in json.loads(response.output)["posts"]] == [19]
     profile = store.analysis.load_profile(run.id, 1)
     assert profile and profile.posts_analyzed == 50
+    assert profile.topic_post_ids == (1,)
+    assert profile.supporting_post_ids == (27,)
     assert profile.narratives["classic_tropes"].count == 1
     (batch,) = store.analysis.load_batches(run.id, 1)
     assert batch.result and [p.post_id for p in batch.result.posts] == ids
@@ -466,6 +469,7 @@ def test_one_hop_with_two_aliases_and_cited_findings(store: RunStore) -> None:
         {
             "classification_status": "classified",
             "primary_category": "polls",
+            "topic_post_ids": [1, 2],
             "supporting_post_ids": [1, 2],
             "summary": {
                 "first": "Both posts report closures.",

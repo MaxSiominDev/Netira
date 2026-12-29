@@ -12,15 +12,9 @@ from netira.metrics import post_has_text
 from netira.taxonomy import Taxonomy
 
 from .classification import BatchResult, PostClassification
-from .evidence import Language, Nonblank, sources
+from .evidence import Language, Nonblank
 from .prompts import load_prompt
-from .summary import (
-    EXCERPT_LENGTH,
-    Summary,
-    sample_excerpts,
-    summary_error,
-    topic_excerpts,
-)
+from .summary import Summary, summary_error, topic_excerpts
 from .terms import CheckTerms, TermIndex, TermMatch, informative_term, normalized
 
 type Status = Literal["classified", "unrelated", "insufficient_evidence"]
@@ -35,6 +29,7 @@ class ProposedTerm(BaseModel, extra="forbid"):
 class Assessment(BaseModel, extra="forbid"):
     classification_status: Status
     primary_category: str | None
+    topic_post_ids: tuple[int, ...]
     supporting_post_ids: tuple[int, ...]
     summary: Summary
     terms: tuple[ProposedTerm, ...]
@@ -60,6 +55,7 @@ class ChannelProfile(BaseModel):
     classification_status: Status
     primary_category: str | None
     supporting_post_ids: tuple[int, ...]
+    topic_post_ids: tuple[int, ...] = ()
     summary: Summary | None
     terms: tuple[RecurringTerm, ...]
     shortfall_reason: str | None
@@ -90,13 +86,6 @@ def textless_profile(
         serious_findings=(),
         needs_review=True,
     )
-
-
-def _vocabulary_samples(posts: tuple[PostSnapshot, ...]) -> list[str]:
-    return [
-        "\n".join(field.text for field in sources(post))[:EXCERPT_LENGTH]
-        for post in sample_excerpts(list(posts))
-    ]
 
 
 def _aggregate(
@@ -174,19 +163,26 @@ async def profile(
     findings = {p.post_id: p for p in classified if p.findings}
     has_support = any(counts.qualifying_post_ids for counts in stats.values())
 
-    excerpts = {} if findings else topic_excerpts(sample)
+    excerpts = topic_excerpts(sample)
 
     def validate(assessment: Assessment) -> bool | str:
-        ids = set(assessment.supporting_post_ids)
-        available = findings.keys() if findings else excerpts.keys()
-        if len(ids) != len(assessment.supporting_post_ids) or not ids <= available:
-            return "Use distinct post IDs from findings or, when empty, from topic_excerpts."
-        if available and not ids:
-            if findings:
-                return (
-                    "Cite the findings behind the summary even for a fallback status."
-                )
+        topics = set(assessment.topic_post_ids)
+        if (
+            len(topics) != len(assessment.topic_post_ids)
+            or not topics <= excerpts.keys()
+        ):
+            return "Use distinct topic_post_ids from topic_excerpts."
+        if excerpts and not topics:
             return "Cite the post IDs from topic_excerpts that support the content description."
+
+        ids = set(assessment.supporting_post_ids)
+        if (
+            len(ids) != len(assessment.supporting_post_ids)
+            or not ids <= findings.keys()
+        ):
+            return "Use distinct supporting_post_ids from findings. Use [] without findings."
+        if findings and not ids:
+            return "Cite the findings behind the assessment even for a fallback status."
 
         primary = assessment.primary_category
         status = assessment.classification_status
@@ -207,12 +203,10 @@ async def profile(
             )
 
         summary = assessment.summary
-        if available:
-            sentences = (
-                (summary.first, summary.second) if findings else (summary.first,)
-            )
-            if error := summary_error(sentences, ids):
-                return error
+        if topics and (error := summary_error((summary.first,), topics)):
+            return f"summary.first (topic_post_ids): {error}"
+        if ids and (error := summary_error((summary.second,), ids)):
+            return f"summary.second (supporting_post_ids): {error}"
         proposed = assessment.terms
         return (
             len(proposed) <= 5
@@ -241,7 +235,6 @@ async def profile(
                 "narratives": {key: value.model_dump() for key, value in stats.items()},
                 "eligible": list(eligible),
                 "topic_excerpts": [e.model_dump() for e in excerpts.values()],
-                "vocabulary_samples": _vocabulary_samples(sample) if findings else [],
                 "term_candidates": terms.suggestions(),
             },
             ensure_ascii=False,
@@ -258,13 +251,18 @@ async def profile(
             serious.append(PostClassification(post_id=post.post_id, findings=matches))
     status = assessment.classification_status
     summary = assessment.summary
-    if not findings:
-        status = "unrelated"
+    if not excerpts:
         summary = Summary(
-            first=summary.first
+            first="The available text does not establish a topic.",
+            second=summary.second,
+        )
+    if not findings:
+        status = "unrelated" if excerpts else "insufficient_evidence"
+        summary = Summary(
+            first=summary.first,
+            second="The analysis found no evidence of the selected narratives in the sampled text."
             if excerpts
-            else "The available text does not establish a topic.",
-            second="The analysis found no evidence of the selected narratives in the sampled text.",
+            else "There is too little information to assess the sampled posts.",
         )
 
     vocabulary, shortfall = _vocabulary(assessment, terms)
@@ -277,6 +275,7 @@ async def profile(
             if status == "classified"
             else _fallback(taxonomy, status)
         ),
+        topic_post_ids=assessment.topic_post_ids,
         supporting_post_ids=assessment.supporting_post_ids,
         summary=summary,
         terms=vocabulary,

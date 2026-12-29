@@ -225,6 +225,7 @@ def test_album_is_one_supporting_post_even_with_two_citations() -> None:
     agent.run.return_value = Assessment(
         classification_status="insufficient_evidence",
         primary_category=None,
+        topic_post_ids=(1,),
         supporting_post_ids=(1,),
         summary=Summary(first="One album.", second="Review."),
         terms=(),
@@ -258,3 +259,19 @@ def test_empty_findings_require_neutral_reference_only_for_new_runs() -> None:
 
     run.config = run.config.model_copy(update={"rules_version": 4})
     assert Run.model_validate_json(run.model_dump_json()).dataset == run.dataset
+
+
+def test_link_only_sample_requires_insufficient_evidence_since_rules_seven() -> None:
+    case = Case(id="link", text="https://t.me/Library", expected=())
+    group = Scenario(id="links", posts=("link",), status="unrelated", primary=None)
+    data = Dataset(cases=(case,), scenarios=(group,))
+    taxonomy = load_taxonomy()
+    data.validate_taxonomy(taxonomy, rules_version=6)
+    with pytest.raises(ValueError, match="Expected insufficient_evidence"):
+        data.validate_taxonomy(taxonomy)
+
+    updated = group.model_copy(update={"status": "insufficient_evidence"})
+    data = Dataset(cases=(case,), scenarios=(updated,))
+    data.validate_taxonomy(taxonomy)
+    with pytest.raises(ValueError, match="Expected unrelated"):
+        data.validate_taxonomy(taxonomy, rules_version=6)

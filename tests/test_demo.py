@@ -4,7 +4,7 @@ import socket
 from functools import partial
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx2
 import pytest
@@ -12,7 +12,10 @@ from typer.testing import CliRunner
 
 from netira import cli, demo
 from netira.ai.adapters import open_client
+from netira.reporting.dataset import build_dataset
 from netira.reporting.export import _strings
+from netira.reporting.synthesis import _input_hash
+from netira.storage import open_store
 
 runner = CliRunner()
 SAMPLE = Path("fixtures/scenario.json")
@@ -46,7 +49,8 @@ def _channel(cid: int, name: str, *, relay: bool) -> Record:
         "assessment": {
             "classification_status": "unrelated",
             "primary_category": None,
-            "supporting_post_ids": [4, 3],
+            "topic_post_ids": [4, 3],
+            "supporting_post_ids": [],
             "summary": {
                 "first": "The sample contains river updates.",
                 "second": "The posts give station numbers.",
@@ -165,8 +169,62 @@ def test_bundled_demo_runs_in_an_empty_directory(
     assert [len(ch["posts"]) for ch in data["channels"]] == [50, 50]
     assert data["forwarding"][0]["posts"] == 46
     assert data["forwarding"][0]["total"] == 50
+    reports = [
+        (directory / name).read_text(encoding="utf-8")
+        for name in ("report.md", "report.he.md")
+    ]
+    for channel in data["channels"]:
+        profile = channel["profile"]
+        for kind, ids, posts in (
+            ("topic", channel["topic_evidence_ids"], profile["topic_post_ids"]),
+            (
+                "finding",
+                channel["supporting_evidence_ids"],
+                profile["supporting_post_ids"],
+            ),
+        ):
+            citations = [data["evidence"][key] for key in ids]
+            assert citations and all(c["kind"] == kind for c in citations)
+            assert {c["post_id"] for c in citations} == set(posts)
+            for text in reports:
+                assert all(f"[{key}](#{key.lower()})" in text for key in ids)
     assert not list(Path.cwd().rglob("scenario.json"))
     assert not list(Path.cwd().rglob("he.json"))
+
+
+def test_old_neutral_exports_keep_the_saved_summary_hash(
+    sample: Record, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = runner.invoke(cli.app, ["--demo", "--quiet"])
+    assert result.exit_code == 0, result.output
+    path = Path(result.stdout.strip())
+    run_id = UUID(path.name)
+    original = json.loads((path / "dataset.json").read_bytes())
+    with open_store(DEMO_DIR) as store:
+        config = store.analysis.load_config(run_id)
+        assert config
+        legacy = config.model_copy(update={"rules_version": 6})
+        monkeypatch.setattr(store.analysis, "load_config", lambda run: legacy)
+        profiles = {}
+        for channel in original["channels"]:
+            cid = channel["channel_id"]
+            profile = store.analysis.load_profile(run_id, cid)
+            assert profile
+            profiles[cid] = profile.model_copy(
+                update={
+                    "supporting_post_ids": profile.topic_post_ids,
+                    "topic_post_ids": (),
+                }
+            )
+            saved = channel["profile"]
+            saved["supporting_post_ids"] = saved.pop("topic_post_ids")
+            channel["supporting_evidence_ids"] = channel.pop("topic_evidence_ids")
+        monkeypatch.setattr(
+            store.analysis, "load_profile", lambda run, cid: profiles[cid]
+        )
+        rebuilt = build_dataset(store, run_id)
+    assert rebuilt["channels"] == original["channels"]
+    assert _input_hash(rebuilt) == _input_hash(original)
 
 
 def test_offline_demo_isolated_repeated_and_localized(
@@ -186,7 +244,8 @@ def test_offline_demo_isolated_repeated_and_localized(
     assert data["discovery"][0]["evidence_ids"] == ["E4"]
     markdown = (directory / "report.md").read_text(encoding="utf-8")
     for channel in data["channels"]:
-        ids = channel["supporting_evidence_ids"]
+        assert channel["supporting_evidence_ids"] == []
+        ids = channel["topic_evidence_ids"]
         assert len(ids) == 2
         for key, pid in zip(ids, [4, 3], strict=True):
             citation = data["evidence"][key]

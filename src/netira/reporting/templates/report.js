@@ -178,13 +178,17 @@ function translation(source) {
     return note(t("Translation"), " · ", t(original));
 }
 
+function destination(source) {
+    return source?.kind === "link" ? " → t.me/" + source.target : "";
+}
+
 function openEvidence(id) {
     const source = evidence[id];
     if (source.post_id != null) {
         openPost(records.get(`${source.channel_id}/${source.post_id}`), id);
     } else {
         const c = byId.get(source.channel_id);
-        show(t("Evidence") + " " + id, channelButton(c), note(label(source.field)),
+        show(t("Evidence") + " " + id, channelButton(c), note(label(source.field), destination(source)),
             highlight(c.description || "", source.quote));
     }
 }
@@ -205,7 +209,7 @@ function openPost({c, post, refs}, id) {
         if (m.is_forwarded) info.append(" · ", t("Forward"));
         if (m.media_type) info.append(" · ", m.media_type);
         if (source?.message_id === m.message_id) {
-            info.append(" · ", label(source.field));
+            info.append(" · ", label(source.field), destination(source));
             if (source.answer_index != null) info.append(" [", source.answer_index, "]");
         }
         const url = refs.map(ref => evidence[ref]).find(e => e.message_id === m.message_id && e.url)?.url;
@@ -298,14 +302,15 @@ function support(profile, detailed = false) {
 function assessmentDetails(c) {
     const {profile} = c;
     const ids = c.supporting_evidence_ids;
-    const topic = evidence[ids[0]]?.kind === "topic";
+    const legacyTopic = evidence[ids[0]]?.kind === "topic";
+    const topics = legacyTopic ? ids : c.topic_evidence_ids;
     const parts = [el("strong", "", assessment(c))];
-    if (!topic) parts.push(" ", cites(ids));
+    if (ids.length && !legacyTopic) parts.push(" ", cites(ids));
     const counts = support(profile, true);
     if (counts) parts.push(el("br"), counts);
     if (profile?.summary) {
         parts.push(el("br"), t(profile.summary.first));
-        if (topic) parts.push(" ", cites(ids));
+        if (topics?.length) parts.push(" ", cites(topics));
         parts.push(" ", t(profile.summary.second));
     }
     return el("span", "", ...parts);
@@ -521,7 +526,7 @@ function openEdge(edge) {
         const ref = evidence[id];
         const item = records.get(`${ref.channel_id}/${ref.post_id}`);
         parts.push(button("snippet", () => openEvidence(id), row(el("span", "ref", id),
-            item ? "#" + ref.post_id : label(ref.field)), ref.quote || item?.body || t("Textless")));
+            item ? "#" + ref.post_id : label(ref.field), destination(ref)), ref.quote || item?.body || t("Textless")));
     }
     show(t("Connection details"), ...parts);
 }

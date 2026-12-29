@@ -1622,13 +1622,19 @@
       "assessment": {
         "classification_status": "insufficient_evidence",
         "primary_category": null,
+        "topic_post_ids": [
+          12339,
+          12331,
+          12326,
+          12319
+        ],
         "supporting_post_ids": [
           12353,
           12357
         ],
         "summary": {
-          "first": "Post 12353 uses the Star of David to portray Jews collectively as an enemy.",
-          "second": "Post 12357 alleges hostile group rule and implies a Jewish target through “kosher-system,” but neither forward establishes endorsement by the forwarding channel."
+          "first": "The sample covers protests in Beirut, reported attacks on oil tankers in the Strait of Hormuz, military aid to Israel and a French nationalist demonstration.",
+          "second": "Post 12353 portrays Jews as an enemy and post 12357 hints at Jewish control, but neither forward establishes that the channel endorses these claims."
         },
         "terms": [
           {
@@ -3282,13 +3288,19 @@
       "assessment": {
         "classification_status": "classified",
         "primary_category": "conspiracy_theories",
+        "topic_post_ids": [
+          2563,
+          2545,
+          2527,
+          2526
+        ],
         "supporting_post_ids": [
           2541,
           2539
         ],
         "summary": {
-          "first": "Post 2541 portrays Trump as protecting a clique it calls his “masters,” using the Star of David to imply the clique is Jewish.",
-          "second": "Post 2539 implies Jewish rule by proxy through its description of the “kosher-system” and its claim that officials let an enemy rule, though it does not explicitly identify that enemy as Jewish."
+          "first": "The posts discuss protests in Israel, fighting in Yemen and attacks on tankers in the Strait of Hormuz, and one explicitly declares a white nationalist identity.",
+          "second": "Post 2541 uses the Star of David to suggest that Jews control Trump, while post 2539 links the term “kosher-system” to an allegation of indirect rule without explicitly naming Jews."
         },
         "terms": [
           {

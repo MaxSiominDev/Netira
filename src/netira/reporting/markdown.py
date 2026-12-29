@@ -332,8 +332,10 @@ class _Report:
         if profile["classification_status"] == "unrelated":
             category = f"{_plain(self.data['taxonomy']['name'])} · {category}"
         ids = ch["supporting_evidence_ids"]
-        topic = bool(ids) and self.data["evidence"][ids[0]]["kind"] == "topic"
-        yield f"**{category}**" if topic else f"**{category}** {self.refs(ids)}"
+        topics = ch.get("topic_evidence_ids", [])
+        if ids and self.data["evidence"][ids[0]]["kind"] == "topic":
+            topics, ids = ids, []
+        yield f"**{category}** {self.refs(ids)}" if ids else f"**{category}**"
         if profile["classification_status"] == "classified":
             stats = profile["narratives"][profile["primary_category"]]
             total = len(stats["qualifying_post_ids"])
@@ -345,8 +347,8 @@ class _Report:
             yield support
         if summary := profile["summary"]:
             first = self.t(summary["first"])
-            if topic:
-                first += " " + self.refs(ids)
+            if topics:
+                first += " " + self.refs(topics)
             yield first + " " + self.t(summary["second"])
 
     def profiles(self) -> Iterable[str]:
@@ -472,7 +474,9 @@ class _Report:
             e = self.data["evidence"][key]
             address = self.names[e["channel_id"]]
             if e["post_id"] is None:
-                address += f" · {self.t('Seed description')}"
+                seed = self.data["channels"][0]["channel_id"]
+                label = "Seed description" if e["channel_id"] == seed else "Description"
+                address += f" · {self.t(label)}"
             else:
                 field = self.t(e["field"].replace("_", " ").capitalize())
                 date = self.messages[e["channel_id"], e["message_id"]]["published_at"][
@@ -498,6 +502,8 @@ class _Report:
                 body = f'"{_plain(quote)}"'
             else:
                 body = _plain(e["target"])
+            if e["kind"] == "link":
+                body += f" → `t.me/{e['target']}`"
             yield f'<a id="{key.lower()}"></a>**{key}** · {address} · {body}{self.translation(e)}'
 
     def render(self) -> str:

@@ -206,12 +206,18 @@ def _profile(group: Scenario, run: Run, title: str) -> str:
     if profile:
         if profile.summary:
             details += f"<p>{escape(profile.summary.first)} {escape(profile.summary.second)}</p>"
-        support = [
-            key
-            for key, post in run.posts.items()
-            if post.post_id in profile.supporting_post_ids
-        ]
-        details += f"<p>Sources: {escape(', '.join(support) or 'none')}</p>"
+        if run.config.rules_version < 7:
+            sources = {"Sources": profile.supporting_post_ids}
+        else:
+            sources = {
+                "Topic sources": profile.topic_post_ids,
+                "Assessment sources": profile.supporting_post_ids,
+            }
+        for heading, ids in sources.items():
+            keys = [key for key, post in run.posts.items() if post.post_id in ids]
+            details += (
+                f"<p><strong>{heading}</strong> {escape(', '.join(keys) or 'none')}</p>"
+            )
     if result.unsupported:
         details += f'<p class="mismatch">Unsupported attribution: {escape(", ".join(result.unsupported))}</p>'
     return f"<section>{title}{details}</section>"
