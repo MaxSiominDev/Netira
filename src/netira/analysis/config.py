@@ -38,7 +38,7 @@ class AnalysisConfig(BaseModel, frozen=True, extra="forbid"):
             api=settings.llm_api,
             endpoint=settings.llm_endpoint,
             prompt_hashes=prompt_hashes(),
-            rules_version=5,
+            rules_version=6,
             tool_round_limit=settings.llm_tool_round_limit,
             max_output_tokens=settings.llm_max_output_tokens,
         )

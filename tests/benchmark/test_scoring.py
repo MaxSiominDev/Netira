@@ -16,7 +16,8 @@ from netira.ai.agent import Agent
 from netira.analysis.classification import BatchResult, Finding, PostClassification
 from netira.analysis.config import AnalysisConfig
 from netira.analysis.evidence import Citation
-from netira.analysis.profile import Assessment, Summary, profile
+from netira.analysis.profile import Assessment, profile
+from netira.analysis.summary import Summary
 from netira.config import Settings
 from netira.domain import MessageSnapshot, PostSnapshot
 from netira.taxonomy import Category, Taxonomy, load_taxonomy

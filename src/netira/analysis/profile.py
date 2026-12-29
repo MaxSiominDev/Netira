@@ -14,17 +14,16 @@ from netira.taxonomy import Taxonomy
 from .classification import BatchResult, PostClassification
 from .evidence import Language, Nonblank, sources
 from .prompts import load_prompt
+from .summary import (
+    EXCERPT_LENGTH,
+    Summary,
+    sample_excerpts,
+    summary_error,
+    topic_excerpts,
+)
 from .terms import CheckTerms, TermIndex, TermMatch, informative_term, normalized
 
 type Status = Literal["classified", "unrelated", "insufficient_evidence"]
-
-_MAX_EXCERPTS = 50
-_EXCERPT_LENGTH = 200
-
-
-class Summary(BaseModel, extra="forbid"):
-    first: Nonblank
-    second: Nonblank
 
 
 class ProposedTerm(BaseModel, extra="forbid"):
@@ -94,14 +93,9 @@ def textless_profile(
 
 
 def _vocabulary_samples(posts: tuple[PostSnapshot, ...]) -> list[str]:
-    if len(posts) > _MAX_EXCERPTS:
-        last = len(posts) - 1
-        posts = tuple(
-            posts[i * last // (_MAX_EXCERPTS - 1)] for i in range(_MAX_EXCERPTS)
-        )
     return [
-        "\n".join(field.text for field in sources(post))[:_EXCERPT_LENGTH]
-        for post in posts
+        "\n".join(field.text for field in sources(post))[:EXCERPT_LENGTH]
+        for post in sample_excerpts(list(posts))
     ]
 
 
@@ -180,26 +174,45 @@ async def profile(
     findings = {p.post_id: p for p in classified if p.findings}
     has_support = any(counts.qualifying_post_ids for counts in stats.values())
 
-    def validate(assessment: Assessment) -> bool:
+    excerpts = {} if findings else topic_excerpts(sample)
+
+    def validate(assessment: Assessment) -> bool | str:
         ids = set(assessment.supporting_post_ids)
-        if (
-            len(ids) != len(assessment.supporting_post_ids)
-            or not ids <= findings.keys()
-        ):
-            return False
+        available = findings.keys() if findings else excerpts.keys()
+        if len(ids) != len(assessment.supporting_post_ids) or not ids <= available:
+            return "Use distinct post IDs from findings or, when empty, from topic_excerpts."
+        if available and not ids:
+            if findings:
+                return (
+                    "Cite the findings behind the summary even for a fallback status."
+                )
+            return "Cite the post IDs from topic_excerpts that support the content description."
+
         primary = assessment.primary_category
-        if assessment.classification_status == "classified":
+        status = assessment.classification_status
+        if status == "classified":
             if (
                 primary not in eligible
                 or len(ids) < 2
                 or not ids.issubset(eligible[primary])
             ):
-                return False
-        elif primary not in (
-            None,
-            _fallback(taxonomy, assessment.classification_status),
-        ) or (assessment.classification_status == "unrelated" and has_support):
-            return False
+                return (
+                    "Cite at least two qualifying posts for the same eligible category."
+                )
+        elif primary not in (None, _fallback(taxonomy, status)):
+            return "Use null for primary_category when choosing a fallback."
+        elif status == "unrelated" and has_support:
+            return (
+                "A qualifying post rules out unrelated. Review the qualifying_post_ids."
+            )
+
+        summary = assessment.summary
+        if available:
+            sentences = (
+                (summary.first, summary.second) if findings else (summary.first,)
+            )
+            if error := summary_error(sentences, ids):
+                return error
         proposed = assessment.terms
         return (
             len(proposed) <= 5
@@ -227,7 +240,9 @@ async def profile(
                 "findings": [p.model_dump() for p in findings.values()],
                 "narratives": {key: value.model_dump() for key, value in stats.items()},
                 "eligible": list(eligible),
-                "vocabulary_samples": _vocabulary_samples(sample),
+                "topic_excerpts": [e.model_dump() for e in excerpts.values()],
+                "vocabulary_samples": _vocabulary_samples(sample) if findings else [],
+                "term_candidates": terms.suggestions(),
             },
             ensure_ascii=False,
         ),
@@ -246,8 +261,10 @@ async def profile(
     if not findings:
         status = "unrelated"
         summary = Summary(
-            first="The analysis found no evidence of the selected narratives.",
-            second="This assessment covers only the text in the sample.",
+            first=summary.first
+            if excerpts
+            else "The available text does not establish a topic.",
+            second="The analysis found no evidence of the selected narratives in the sampled text.",
         )
 
     vocabulary, shortfall = _vocabulary(assessment, terms)

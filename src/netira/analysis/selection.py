@@ -60,6 +60,7 @@ class Selection(BaseModel, extra="forbid"):
 class _Evidence(BaseModel):
     evidence_id: str
     kind: str
+    link_target: str | None
     origin: ReferenceOrigin
     post_id: int | None
     excerpt: str | None
@@ -75,6 +76,7 @@ def _preview(candidate_id: str, candidate: Candidate) -> dict[str, object]:
     latest = max(excerpts, key=lambda r: r.timestamp, default=None)
     return {
         "candidate_id": candidate_id,
+        "link_target": candidate.target if latest and latest.kind == "link" else None,
         "reference_counts": Counter(r.kind for r in candidate.references),
         "distinct_posts": candidate.distinct_post_count,
         "preview": latest.excerpt if latest else None,
@@ -128,7 +130,8 @@ class _Inspection:
         references: dict[str, list[_Evidence]] = {}
         more = False
         for key in request.candidate_ids:
-            ordered = _ordered_references(self.candidates[key])
+            candidate = self.candidates[key]
+            ordered = _ordered_references(candidate)
             more |= len(ordered) > stop
             references[key] = []
             delivered = self.delivered.setdefault(key, {})
@@ -145,6 +148,7 @@ class _Inspection:
                     _Evidence(
                         evidence_id=evidence_id,
                         kind=ref.kind,
+                        link_target=candidate.target if ref.kind == "link" else None,
                         origin=ref.origin,
                         post_id=ref.post_id,
                         excerpt=ref.excerpt,

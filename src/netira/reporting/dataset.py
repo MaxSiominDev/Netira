@@ -9,6 +9,7 @@ from netira.analysis.classification import Finding
 from netira.analysis.config import DemoMode
 from netira.analysis.profile import ChannelProfile, RecurringTerm
 from netira.analysis.selection import Resolution, Selection, resolutions
+from netira.analysis.summary import topic_excerpts
 from netira.analysis.terms import TermIndex, normalized
 from netira.domain import ChannelSnapshot, StepStatus
 from netira.domain.candidate import is_handle
@@ -229,6 +230,8 @@ def _network(
     resolved: dict[str, Resolution],
     evidence: _Evidence,
     issues: list[Record],
+    *,
+    rules_version: int,
 ) -> tuple[list[Record], list[Record]]:
     choices = {c.candidate_id: c for c in selection.choices} if selection else {}
     names = {
@@ -239,7 +242,8 @@ def _network(
     discovery = []
     edges = []
     for snapshot in snapshots:
-        for i, candidate in enumerate(extract_candidates(snapshot), 1):
+        candidates = extract_candidates(snapshot, legacy_links=rules_version < 6)
+        for i, candidate in enumerate(candidates, 1):
             target = candidate.target
             key = f"c{i}"
             link = resolved.get(target)
@@ -364,12 +368,35 @@ def build_dataset(store: RunStore, run_id: UUID) -> Record:
             _channel(store, run_id, snapshot, profile, flagged, evidence, issues)
         )
 
-    discovery, edges = _network(snapshots, selection, resolved, evidence, issues)
+    discovery, edges = _network(
+        snapshots,
+        selection,
+        resolved,
+        evidence,
+        issues,
+        rules_version=config.rules_version,
+    )
     for channel, snapshot in zip(channels, snapshots, strict=True):
         matches = _terms(snapshot, terms, evidence, rules_version=config.rules_version)
         if channel["profile"]:
             for term in channel["profile"]["terms"]:
                 term["evidence_ids"] = matches.get(normalized(term["term"]), [])
+
+    # Append topic excerpts last to keep existing evidence IDs stable in saved demos.
+    for channel, snapshot in zip(channels, snapshots, strict=True):
+        profile_data = channel["profile"]
+        if not profile_data or not profile_data["supporting_post_ids"]:
+            continue
+        if any(post["findings"] for post in channel["posts"]):
+            continue
+        passages = topic_excerpts(snapshot.posts)
+        for pid in profile_data["supporting_post_ids"]:
+            excerpt = passages[pid]
+            channel["supporting_evidence_ids"].append(
+                evidence.cite(
+                    snapshot, "topic", pid, excerpt.source_id, quote=excerpt.text
+                )
+            )
 
     data: Record = TypeAdapter(dict[str, Any]).dump_python(
         {

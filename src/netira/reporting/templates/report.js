@@ -297,10 +297,17 @@ function support(profile, detailed = false) {
 
 function assessmentDetails(c) {
     const {profile} = c;
-    const parts = [el("strong", "", assessment(c)), " ", cites(c.supporting_evidence_ids)];
+    const ids = c.supporting_evidence_ids;
+    const topic = evidence[ids[0]]?.kind === "topic";
+    const parts = [el("strong", "", assessment(c))];
+    if (!topic) parts.push(" ", cites(ids));
     const counts = support(profile, true);
     if (counts) parts.push(el("br"), counts);
-    if (profile?.summary) parts.push(el("br"), t(profile.summary.first), " ", t(profile.summary.second));
+    if (profile?.summary) {
+        parts.push(el("br"), t(profile.summary.first));
+        if (topic) parts.push(" ", cites(ids));
+        parts.push(" ", t(profile.summary.second));
+    }
     return el("span", "", ...parts);
 }
 

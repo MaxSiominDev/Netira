@@ -96,7 +96,7 @@ def assessment(**changes: object) -> str:
         {
             "classification_status": "insufficient_evidence",
             "primary_category": None,
-            "supporting_post_ids": [],
+            "supporting_post_ids": [1],
             "terms": [],
             "shortfall_reason": "No recurring expressions.",
             "summary": {
@@ -643,12 +643,17 @@ def test_recurring_vocabulary_without_narrative_findings(agent: Agent) -> None:
     assert isinstance(prompt, str)
     data = json.loads(prompt)
     assert data["findings"] == []
-    assert data["vocabulary_samples"] == [
-        "Library hours and Saturday book club",
-        "Book club\nLibrary hours\nSaturday",
+    assert data["topic_excerpts"] == [
+        {
+            "post_id": 1,
+            "source_id": "1:message_text",
+            "text": "Library hours and Saturday book club",
+        },
+        {"post_id": 3, "source_id": "3:poll_question", "text": "Library hours"},
     ]
+    assert "Saturday" in data["term_candidates"]
     assert saved.primary_category == "unrelated_neutral"
-    assert saved.supporting_post_ids == ()
+    assert saved.supporting_post_ids == (1,)
     assert [t.term for t in saved.terms] == words
     assert all(t.post_ids == (1, 3) for t in saved.terms)
 
@@ -668,7 +673,7 @@ def test_vocabulary_excerpts_are_bounded_but_term_counts_use_all_posts(
 
     prompt = client.requests[0].input
     assert isinstance(prompt, str)
-    excerpts = json.loads(prompt)["vocabulary_samples"]
+    excerpts = [e["text"] for e in json.loads(prompt)["topic_excerpts"]]
     assert [int(text[:3]) for text in excerpts] == list(range(1, 100, 2))
     assert all(len(text) == 200 and "local" not in text for text in excerpts)
     assert saved.terms[0].count == 99
@@ -824,9 +829,10 @@ def test_complete_sample_without_findings_is_neutral(
     assert saved.posts_analyzed == 2 and saved.posts_without_text == 1
     assert saved.classification_status == "unrelated"
     assert saved.primary_category == fallback
-    assert not saved.needs_review and not saved.supporting_post_ids
+    assert not saved.needs_review and saved.supporting_post_ids == (1,)
     assert saved.summary is not None
-    assert "no evidence" in saved.summary.first
+    assert saved.summary.first == "The sample mentions the topic."
+    assert "no evidence" in saved.summary.second
     assert "sample" in saved.summary.second
     assert saved.terms[0].post_ids == (1, 3)
     assert saved.shortfall_reason == "Only one match."
@@ -900,3 +906,102 @@ def test_explicit_fallback_is_resolved_against_final_status(
     assert saved.classification_status == "unrelated"
     assert saved.primary_category == "unrelated_neutral"
     assert len(client.requests) == 1
+
+
+@pytest.mark.parametrize("status", ["unrelated", "insufficient_evidence"])
+def test_fallback_requires_evidence_when_findings_exist(
+    agent: Agent, status: str
+) -> None:
+    result = BatchResult.model_validate_json(
+        batch((1, [finding("1:message_text", "News", "reporting")]), (2, []))
+    )
+    client = Script(
+        assessment(classification_status=status, supporting_post_ids=[]),
+        assessment(classification_status=status, supporting_post_ids=[1]),
+    )
+    saved = asyncio.run(
+        profile(
+            agent, client, uuid4(), FOA, (post(1, "News"), post(2, "Other")), (result,)
+        )
+    )
+    assert saved.supporting_post_ids == (1,)
+    assert "Cite the findings" in str(client.requests[1].input)
+
+
+@pytest.mark.parametrize("bad_ids", [[], [2], [3], [1, 1]])
+def test_neutral_topic_uses_only_visible_excerpts(
+    agent: Agent, bad_ids: list[int]
+) -> None:
+    posts = (post(1, "Weather forecast"), post(2, "@forecast"), post(3, "t.me/weather"))
+    result = BatchResult.model_validate_json(batch((1, []), (2, []), (3, [])))
+    client = Script(
+        assessment(supporting_post_ids=bad_ids),
+        assessment(
+            supporting_post_ids=[1],
+            summary={
+                "first": "One post gives the weather forecast.",
+                "second": "Incorrect verdict.",
+            },
+        ),
+    )
+    saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
+    assert (
+        saved.summary and saved.summary.first == "One post gives the weather forecast."
+    )
+    assert saved.supporting_post_ids == (1,)
+    assert "no evidence" in saved.summary.second
+    assert "topic_excerpts" in str(client.requests[1].input)
+
+
+def test_identifier_only_posts_do_not_establish_a_topic(agent: Agent) -> None:
+    posts = (post(1, "https://t.me/Weather"), post(2, "@Weather"))
+    result = BatchResult.model_validate_json(batch((1, []), (2, [])))
+    client = Script(assessment(supporting_post_ids=[]))
+    saved = asyncio.run(profile(agent, client, uuid4(), FOA, posts, (result,)))
+    assert saved.summary and "does not establish a topic" in saved.summary.first
+    assert not saved.supporting_post_ids
+    assert saved.classification_status == "unrelated"
+
+
+@pytest.mark.parametrize("field", ["first", "second"])
+def test_summary_gets_one_correction_for_an_extra_sentence(
+    agent: Agent, field: str
+) -> None:
+    result = BatchResult.model_validate_json(
+        batch((1, [finding("1:message_text", "News", "reporting")]))
+    )
+    summary = {
+        "first": "The post reports a claim.",
+        "second": "The author takes no position.",
+    }
+    summary[field] = "One sentence. Another sentence."
+    client = Script(assessment(summary=summary), assessment())
+    saved = asyncio.run(
+        profile(agent, client, uuid4(), FOA, (post(1, "News"),), (result,))
+    )
+    assert saved.summary and saved.summary.first == "The sample mentions the topic."
+    assert "one complete sentence" in str(client.requests[1].input)
+    with pytest.raises(ModelError, match="INVALID_EVIDENCE"):
+        asyncio.run(
+            profile(
+                agent,
+                Script(assessment(summary=summary), assessment(summary=summary)),
+                uuid4(),
+                FOA,
+                (post(1, "News"),),
+                (result,),
+            )
+        )
+
+
+def test_summary_cannot_name_an_uncited_post(agent: Agent) -> None:
+    result = BatchResult.model_validate_json(batch((1, [])))
+    client = Script(
+        assessment(summary={"first": "Post 999 reports a flood.", "second": "Review."}),
+        assessment(summary={"first": "Post 1 reports a flood.", "second": "Review."}),
+    )
+    saved = asyncio.run(
+        profile(agent, client, uuid4(), FOA, (post(1, "Flood warning"),), (result,))
+    )
+    assert saved.summary and saved.summary.first == "Post 1 reports a flood."
+    assert "supporting_post_ids" in str(client.requests[1].input)

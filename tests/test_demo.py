@@ -46,7 +46,7 @@ def _channel(cid: int, name: str, *, relay: bool) -> Record:
         "assessment": {
             "classification_status": "unrelated",
             "primary_category": None,
-            "supporting_post_ids": [],
+            "supporting_post_ids": [4, 3],
             "summary": {
                 "first": "The sample contains river updates.",
                 "second": "The posts give station numbers.",
@@ -184,6 +184,18 @@ def test_offline_demo_isolated_repeated_and_localized(
     assert data["run"]["telegram_requests_used"] == 0
     assert data["run"]["model"] == "scripted"
     assert data["discovery"][0]["evidence_ids"] == ["E4"]
+    markdown = (directory / "report.md").read_text(encoding="utf-8")
+    for channel in data["channels"]:
+        ids = channel["supporting_evidence_ids"]
+        assert len(ids) == 2
+        for key, pid in zip(ids, [4, 3], strict=True):
+            citation = data["evidence"][key]
+            assert citation["kind"] == "topic"
+            assert citation["channel_id"] == channel["channel_id"]
+            assert citation["post_id"] == citation["message_id"] == pid
+            assert citation["quote"] == f"River level at station {pid}."
+            assert f'<a id="{key.lower()}">' in markdown
+        assert f"The sample contains river updates. [{ids[0]}]" in markdown
     assert data["forwarding"][0]["posts"] == 4
     assert all(r["url"] is None for r in data["evidence"].values())
 
@@ -320,7 +332,7 @@ def test_live_demo_keeps_selection_local_and_uses_provider_for_analysis(
     assert "Translation" in tasks
     translated = (directory / "report.fr.md").read_text(encoding="utf-8")
     assert "Translated The analysis found no evidence" in translated
-    assert "Provider assessment." not in translated
+    assert "Translated Provider assessment." in translated
 
 
 def test_invalid_saved_summary_is_not_a_credentials_error(sample: Record) -> None:

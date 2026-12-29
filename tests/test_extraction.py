@@ -176,6 +176,59 @@ def test_description_only_and_public_previews() -> None:
     assert all(item.distinct_post_count == 0 for item in candidates)
 
 
+@pytest.mark.parametrize("separator", [",", ";", "،", "؛", "，", "、", "。", "…"])
+def test_adjacent_links_in_descriptions(separator: str) -> None:
+    links = ["t.me/alpha", "HTTPS://T.ME/s/Bravo/123", "t.me/Charlie/4/5"]
+    text = separator.join(links) + separator
+    candidates = extract_candidates(channel(description=text))
+    assert [c.target for c in candidates] == ["alpha", "bravo", "charlie"]
+    assert [c.references[0].value for c in candidates] == links
+    assert all(c.references[0].excerpt == text for c in candidates)
+
+
+def test_punctuation_and_adjacent_mentions_around_entities() -> None:
+    text = "t.me/one，@two t.me/three؟"
+    message = MessageSnapshot(
+        1, PUBLISHED, text, entities=(MessageEntity("mention", 9, 4),)
+    )
+    candidates = extract_candidates(channel(PostSnapshot((message,))))
+    assert [c.target for c in candidates] == ["one", "two", "three"]
+    assert candidates[-1].references[0].value == "t.me/three"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://example.org/t.me/nested,t.me/hidden",
+        "https://example.org/?next=t.me/nested،t.me/hidden",
+        "tg://resolve?domain=hidden,t.me/hidden",
+        "t.me/share/url?url=t.me/nested，@hidden",
+        "t.me/c/123/456?url=t.me/nested,t.me/hidden",
+    ],
+)
+def test_nested_links_stay_inside_their_url(text: str) -> None:
+    assert not extract_candidates(channel(description=text))
+
+
+def test_query_and_fragment_do_not_introduce_a_second_candidate() -> None:
+    text = "t.me/real?url=t.me/nested,t.me/other t.me/real#x،@hidden"
+    (candidate,) = extract_candidates(channel(description=text))
+    assert candidate.target == "real"
+    assert [r.value for r in candidate.references] == text.split()
+
+
+def test_legacy_replay_preserves_candidate_numbering() -> None:
+    seed = channel(description="t.me/alpha,t.me/bravo t.me/news。 @listed")
+    (old,) = extract_candidates(seed, legacy_links=True)
+    assert old.target == "listed"
+    assert [c.target for c in extract_candidates(seed)] == [
+        "alpha",
+        "bravo",
+        "news",
+        "listed",
+    ]
+
+
 def test_bare_handle_validation() -> None:
     assert is_handle("Name_123")
     assert is_handle("a" * 32)

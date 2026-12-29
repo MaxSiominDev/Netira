@@ -44,7 +44,7 @@ PROFILE = json.dumps(
     {
         "classification_status": "unrelated",
         "primary_category": None,
-        "supporting_post_ids": [],
+        "supporting_post_ids": [1],
         "summary": {"first": "Public news.", "second": "No findings."},
         "terms": [],
         "shortfall_reason": "Short post.",
@@ -149,7 +149,11 @@ def test_complete_holdout_through_production_tools_without_network() -> None:
     turns: list[str | ToolCall] = []
     for start in range(1, 251, 50):
         turns.extend([GET, batch(*range(start, start + 50))])
-    turns.extend([PROFILE] * len(dataset.scenarios))
+    ids = {case.id: i for i, case in enumerate(dataset.cases, 1)}
+    for group in dataset.scenarios:
+        answer = json.loads(PROFILE)
+        answer["supporting_post_ids"] = [ids[group.posts[0]]]
+        turns.append(json.dumps(answer))
     script = Script(*turns)
     run = asyncio.run(
         evaluate(
