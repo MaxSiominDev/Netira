@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="324" viewBox="0 0 960 324" role="img" aria-labelledby="title description">
+  <title id="title">Longest model request per batch, in seconds</title>
+  <desc id="description">Each batch contains 50 synthetic posts. No request for Luna or Terra took over 60 seconds. Four batches for Sol and five for Flash exceeded that reference time.</desc>
+  <rect x="1" y="1" width="958" height="322" rx="14" fill="#f8faff" stroke="#d6dfef"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#182746">
+    <text x="28" y="40" font-weight="700" font-size="21">Longest request per batch</text>
+    <text x="28" y="65" font-size="15" fill="#455777">Five batches of 50 posts each · seconds</text>
+    <rect x="678" y="29" width="12" height="12" rx="3" fill="#2458cb"/>
+    <text x="697" y="40" font-size="15">Up to 60 s</text>
+    <rect x="801" y="29" width="12" height="12" rx="3" fill="#b44911"/>
+    <text x="820" y="40" font-size="15">Over 60 s</text>
+    <text x="282" y="98" font-size="14" fill="#465878" text-anchor="middle">Batch 1</text>
+    <text x="424" y="98" font-size="14" fill="#465878" text-anchor="middle">Batch 2</text>
+    <text x="566" y="98" font-size="14" fill="#465878" text-anchor="middle">Batch 3</text>
+    <text x="708" y="98" font-size="14" fill="#465878" text-anchor="middle">Batch 4</text>
+    <text x="850" y="98" font-size="14" fill="#465878" text-anchor="middle">Batch 5</text>
+    <text x="28" y="135" font-size="17" font-weight="600">GPT-6 Luna</text>
+    <g transform="translate(225 128)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">31.9</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="40.37" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(367 128)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">32.9</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="41.65" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(509 128)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">33.9</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="42.88" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(651 128)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">32.9</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="41.72" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(793 128)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">36.9</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="46.72" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <text x="28" y="187" font-size="17" font-weight="600">GPT-6.1 Terra</text>
+    <g transform="translate(225 180)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">48.3</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="61.19" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(367 180)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">51.9</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="65.68" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(509 180)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">49.0</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="62.04" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(651 180)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">50.4</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="63.87" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(793 180)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">50.0</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="63.37" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <text x="28" y="239" font-size="17" font-weight="600">GPT-6.2 Sol</text>
+    <g transform="translate(225 232)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">69.1</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="87.58" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(367 232)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">61.7</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="78.22" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(509 232)">
+      <text x="57" y="2" text-anchor="middle" fill="#2458cb" font-weight="700" font-size="17">52.4</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="66.40" height="6" rx="3" fill="#2458cb"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(651 232)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">71.1</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="90.12" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(793 232)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">71.1</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="90.11" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <text x="28" y="291" font-size="17" font-weight="600">DeepSeek Flash</text>
+    <g transform="translate(225 284)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">82.1</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="103.94" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(367 284)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">64.4</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="81.57" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(509 284)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">74.1</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="93.89" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(651 284)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">65.4</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="82.85" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(793 284)">
+      <text x="57" y="2" text-anchor="middle" fill="#b44911" font-weight="700" font-size="17">63.6</text>
+      <rect x="0" y="10" width="114" height="6" rx="3" fill="#dfe6f3"/>
+      <rect x="0" y="10" width="80.56" height="6" rx="3" fill="#b44911"/>
+      <path d="M76 8v10" stroke="#182746" stroke-width="1.5"/>
+    </g>
+  </g>
+</svg>
