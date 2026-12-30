@@ -6,9 +6,9 @@
 
 Netira is a Python CLI for investigating how antisemitic narratives circulate across public Telegram channels. Give it one channel. It follows up to five direct leads and produces a report that ties each relationship and assessment to the posts behind it.
 
-**[Interactive HTML](examples/demo/report.html) · [Markdown report](examples/demo/report.md) · [JSON dataset](examples/demo/dataset.json)**
+**[Open the interactive report](https://maxsiomindev.github.io/Netira/) · [Offline HTML](examples/demo/report.html) · [Markdown report](examples/demo/report.md) · [JSON dataset](examples/demo/dataset.json)**
 
-Download the HTML file from GitHub and open it locally. It works offline. The sample contains antisemitic language, and the original posts include contact details.
+The sample contains antisemitic language, and the original posts include contact details. To view it offline, download the HTML file from GitHub and open it locally.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="examples/demo/preview-dark.png">
