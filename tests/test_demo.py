@@ -14,6 +14,7 @@ from netira import cli, demo
 from netira.ai.adapters import open_client
 from netira.reporting.dataset import build_dataset
 from netira.reporting.export import _strings
+from netira.reporting.html import render_html
 from netira.reporting.synthesis import _input_hash
 from netira.storage import open_store
 
@@ -173,6 +174,16 @@ def test_bundled_demo_runs_in_an_empty_directory(
         (directory / name).read_text(encoding="utf-8")
         for name in ("report.md", "report.he.md")
     ]
+    example = Path(__file__).resolve().parents[1] / "examples" / "demo"
+    expected = json.loads((example / "dataset.json").read_bytes())
+    assert (example / "report.html").read_text(encoding="utf-8") == render_html(
+        expected, "en", {}
+    )
+    for key in ("id", "created_at"):
+        expected["run"][key] = data["run"][key]
+    assert data == expected
+    assert reports[0] == (example / "report.md").read_text(encoding="utf-8")
+
     comparisons = [o for o in data["observations"] if o["kind"] == "shared_topic"]
     assert len(comparisons) == 2
     for comparison, seconds in zip(comparisons, (43, 17), strict=True):
